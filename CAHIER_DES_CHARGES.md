@@ -96,12 +96,17 @@ placer un corridor, pas un axe de projet.
 
 ## 5. Sources de données
 
-- Dalles trouvées par le WFS `IGNF_LIDAR-HD_METADONNEE:metadata` (champs `url_npl`, `url_mnt`, `nombre_points`,
-  `procede_classement`, dates de vol).
-- **Lecture à distance** des seules parties utiles de chaque COPC (le serveur IGN accepte les requêtes Range :
-  vérifié le 2026-11-27, réponse 206).
-- Dalles déjà présentes dans un dossier local (ex. `D:\LidarHD`) : lues sur le disque en priorité.
-- Option « MNT IGN » : découper le MNT LiDAR HD 0,5 m déjà calculé par l'IGN au lieu de trianguler soi-même.
+- Dalles nécessaires trouvées par le WFS `IGNF_LIDAR-HD_METADONNEE:metadata` (champs `url_npl`, `url_mnt`,
+  `nombre_points`, `procede_classement`, dates de vol) : celles dont le carré de 1 km recoupe le corridor.
+- **Aucun téléchargement par l'extension** (décision YannFR81 du 2026-11-28 : les serveurs IGN sont trop lents ;
+  un essai de lecture à distance d'un carré de 200 m n'avait pas abouti en 5 min, contre 3 s en local).
+  Les dalles sont lues **uniquement dans le dossier local** (ex. `D:\LidarHD`, sous-dossiers compris), champ
+  obligatoire.
+- **Dalles manquantes :** l'extension s'arrête, écrit `liens_dalles_manquantes.txt` (une URL par ligne, même
+  format que le fichier de cartes.gouv.fr) dans le dossier de sortie, et affiche la liste. YannFR81 télécharge
+  ces dalles avec son outil habituel, puis relance.
+- Option « MNT IGN » : découper le MNT LiDAR HD 0,5 m déjà calculé par l'IGN au lieu de trianguler soi-même ;
+  mêmes règles (dalles `LHD_FXX_XXXX_YYYY_MNT_*.tif` dans le dossier local, liens `url_mnt` si manquantes).
 
 ## 6. Sorties
 

@@ -107,6 +107,8 @@ class Parametres:
                 e.append("L’équidistance des courbes doit être positive.")
             elif self.maitresse < self.equidistance:
                 e.append("L’équidistance des courbes maîtresses doit être ≥ celle des courbes.")
+        if not self.dossier_dalles:
+            e.append("Choisis le dossier des dalles LiDAR HD téléchargées (l’extension ne télécharge rien).")
         if not self.dossier_sortie:
             e.append("Choisis le dossier de sortie.")
         if self.scr_sortie not in SCR:

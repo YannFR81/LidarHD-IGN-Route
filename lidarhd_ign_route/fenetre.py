@@ -234,7 +234,8 @@ class FenetreLidarRoute(QDialog):
         f = QFormLayout(g)
         self.fw_dalles = QgsFileWidget()
         self.fw_dalles.setStorageMode(enum(QgsFileWidget, "StorageMode", "GetDirectory"))
-        self.fw_dalles.setToolTip("Dossier de dalles .copc.laz déjà téléchargées (facultatif) : lues en priorité")
+        self.fw_dalles.setToolTip("Dossier des dalles .copc.laz déjà téléchargées (sous-dossiers compris). "
+                                  "L’extension ne télécharge rien : s’il en manque, elle écrit leurs liens.")
         self.ck_mnt_ign = QCheckBox("Utiliser le MNT LiDAR HD de l’IGN au lieu de trianguler le nuage")
         f.addRow("Dalles locales", self.fw_dalles)
         f.addRow(self.ck_mnt_ign)

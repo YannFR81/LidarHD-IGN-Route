@@ -40,7 +40,7 @@ def cql_texte(valeur):
     return "'" + str(valeur).replace("'", "''") + "'"
 
 
-def url_getfeature(typename, cql=None, proprietes=None, count=PAGE, start=0):
+def url_getfeature(typename, cql=None, proprietes=None, count=PAGE, start=0, srs=None, bbox=None):
     params = {
         "SERVICE": "WFS",
         "VERSION": "2.0.0",
@@ -54,6 +54,10 @@ def url_getfeature(typename, cql=None, proprietes=None, count=PAGE, start=0):
         params["CQL_FILTER"] = cql
     if proprietes:
         params["PROPERTYNAME"] = ",".join(proprietes)
+    if srs:
+        params["SRSNAME"] = srs
+    if bbox:  # (xmin, ymin, xmax, ymax) dans srs ; exclusif de CQL_FILTER côté serveur
+        params["BBOX"] = "%f,%f,%f,%f,%s" % (tuple(bbox) + ("urn:ogc:def:crs:" + (srs or "EPSG:2154").replace(":", "::"),))
     return WFS_URL + "?" + urllib.parse.urlencode(params, quote_via=urllib.parse.quote)
 
 
@@ -83,20 +87,43 @@ class Geoplateforme:
 
     def objets(self, typename, cql=None, proprietes=None):
         """Tous les objets d'une requête, page par page (propriétés seules)."""
-        cle = (typename, cql, tuple(proprietes or ()))
+        return [e["props"] for e in self.entites(typename, cql, proprietes, srs=None)]
+
+    def entites(self, typename, cql=None, proprietes=None, srs="EPSG:2154", bbox=None):
+        """Tous les objets, avec leur géométrie GeoJSON : [{'props': {...}, 'geom': {...} | None}]."""
+        cle = (typename, cql, tuple(proprietes or ()), srs, tuple(bbox) if bbox else None)
         if cle in self._cache:
             return self._cache[cle]
         tout, start = [], 0
         while True:
-            d = self._page(url_getfeature(typename, cql, proprietes, PAGE, start))
+            d = self._page(url_getfeature(typename, cql, proprietes, PAGE, start, srs, bbox))
             feats = d.get("features") or []
-            tout.extend(f.get("properties") or {} for f in feats)
+            tout.extend({"props": f.get("properties") or {}, "geom": f.get("geometry")} for f in feats)
             total = d.get("numberMatched")
             start += len(feats)
             if not feats or len(feats) < PAGE or (isinstance(total, int) and start >= total):
                 break
         self._cache[cle] = tout
         return tout
+
+    # --- données du moteur (géométries en Lambert 93) ------------------------------------------
+    def troncons(self, numero, gestionnaire):
+        """Tronçons en service de la route : [{'props', 'geom'}] (LineString, Lambert 93)."""
+        cql = "cpx_numero=%s AND cpx_gestionnaire=%s AND etat_de_l_objet=%s" % (
+            cql_texte(numero), cql_texte(gestionnaire), cql_texte("En service"))
+        return self.entites(TRONCONS, cql, ["geometrie", "insee_commune_gauche", "insee_commune_droite",
+                                             "nature", "fictif", "precision_planimetrique"])
+
+    def points_de_repere(self, numero, gestionnaire):
+        cql = "route=%s AND gestionnaire=%s" % (cql_texte(numero), cql_texte(gestionnaire))
+        return self.entites(PR, cql, ["geometrie", "identifiant_de_section", "libelle", "ordre", "abscisse",
+                                       "type_de_pr", "statut", "sources", "date_de_confirmation"])
+
+    def dalles(self, bbox):
+        """Métadonnées des dalles LiDAR HD dont l'emprise touche la boîte (Lambert 93)."""
+        champs = ["coordonnees_nw", "url_npl", "url_mnt", "nombre_points", "procede_classement",
+                  "date_debut_acquisition", "date_fin_acquisition", "date_edition", "code_mission"]
+        return [e["props"] for e in self.entites(DALLES, None, champs, "EPSG:2154", bbox)]
 
     # --- listes de la fenêtre ---------------------------------------------------------------
     def routes(self, gestionnaire, classement="Départementale"):

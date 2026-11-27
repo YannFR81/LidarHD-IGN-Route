@@ -3,7 +3,7 @@ import os
 import pytest
 
 from lidarhd_ign_route.dalles import (
-    emprise_dalle, expression_classes, fichier_local, pipeline_dalle, pipeline_fusion, source_dalle,
+    ecrire_liens, emprise_dalle, expression_classes, fichier_local, pipeline_dalle, pipeline_fusion, repartir,
 )
 
 
@@ -13,16 +13,22 @@ def test_emprise_dalle_coin_nord_ouest():
         emprise_dalle("n'importe quoi")
 
 
-def test_fichier_local_et_source(tmp_path):
+def test_fichier_local_repartition_et_liens(tmp_path):
     sous = tmp_path / "bloc"
     sous.mkdir()
     f = sous / "LHD_FXX_0619_6292_PTS_LAMB93_IGN69.copc.laz"
     f.write_bytes(b"LASF")
     assert fichier_local(str(tmp_path), "0619-6292") == str(f)
     assert fichier_local(str(tmp_path), "0620-6292") is None
+    assert fichier_local(str(tmp_path), "0619-6292", "mnt") is None
     assert fichier_local("", "0619-6292") is None
-    dalle = {"coordonnees_nw": "0620-6292", "url_npl": "https://exemple/dalle.copc.laz"}
-    assert source_dalle(dalle, str(tmp_path)) == "https://exemple/dalle.copc.laz"
+    d1 = {"coordonnees_nw": "0619-6292", "url_npl": "https://exemple/a.copc.laz"}
+    d2 = {"coordonnees_nw": "0620-6292", "url_npl": "https://exemple/b.copc.laz"}
+    presentes, manquantes = repartir([d1, d2], str(tmp_path))
+    assert presentes == [(d1, str(f))] and manquantes == [d2]
+    liens = tmp_path / "liens.txt"
+    assert ecrire_liens(manquantes, str(liens)) == ["https://exemple/b.copc.laz"]
+    assert liens.read_text(encoding="utf-8") == "https://exemple/b.copc.laz\n"
 
 
 def test_expression_classes():

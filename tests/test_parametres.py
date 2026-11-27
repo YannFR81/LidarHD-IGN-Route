@@ -2,7 +2,7 @@ from lidarhd_ign_route.parametres import Parametres
 
 
 def ok(**kw):
-    base = dict(route="D84", dossier_sortie="D:/sorties")
+    base = dict(route="D84", dossier_sortie="D:/sorties", dossier_dalles="D:/LidarHD")
     base.update(kw)
     return Parametres(**base)
 

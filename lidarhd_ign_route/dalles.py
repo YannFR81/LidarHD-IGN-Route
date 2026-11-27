@@ -20,19 +20,38 @@ def emprise_dalle(coordonnees_nw):
     return (x0, y1 - TAILLE, x0 + TAILLE, y1)
 
 
-def fichier_local(dossier, coordonnees_nw):
-    """Chemin d'une dalle nuage déjà téléchargée dans le dossier (ou sous-dossiers), sinon None."""
+MOTIFS = {"nuage": "LHD_FXX_%s_%s_PTS_*.laz", "mnt": "LHD_FXX_%s_%s_MNT_*.tif"}
+URLS = {"nuage": "url_npl", "mnt": "url_mnt"}
+
+
+def fichier_local(dossier, coordonnees_nw, sorte="nuage"):
+    """Chemin d'une dalle déjà téléchargée dans le dossier (ou ses sous-dossiers), sinon None."""
     if not dossier or not os.path.isdir(dossier):
         return None
     x, y = coordonnees_nw.split("-")
-    motif = "LHD_FXX_%s_%s_PTS_*.laz" % (x.strip(), y.strip())
+    motif = MOTIFS[sorte] % (x.strip(), y.strip())
     trouves = sorted(glob.glob(os.path.join(dossier, "**", motif), recursive=True))
     return trouves[0] if trouves else None
 
 
-def source_dalle(dalle, dossier_local):
-    """Fichier local si présent, sinon l'URL de téléchargement (lecture à distance du COPC)."""
-    return fichier_local(dossier_local, dalle["coordonnees_nw"]) or dalle["url_npl"]
+def repartir(dalles, dossier, sorte="nuage"):
+    """(présentes [(dalle, chemin)], manquantes [dalle]) — l'extension ne télécharge rien."""
+    presentes, manquantes = [], []
+    for d in dalles:
+        chemin = fichier_local(dossier, d["coordonnees_nw"], sorte)
+        if chemin:
+            presentes.append((d, chemin))
+        else:
+            manquantes.append(d)
+    return presentes, manquantes
+
+
+def ecrire_liens(manquantes, chemin, sorte="nuage"):
+    """Fichier texte des liens de téléchargement (une URL par ligne, comme celui de cartes.gouv.fr)."""
+    urls = [d[URLS[sorte]] for d in manquantes if d.get(URLS[sorte])]
+    with open(chemin, "w", encoding="utf-8") as f:
+        f.write("\n".join(urls) + ("\n" if urls else ""))
+    return urls
 
 
 def expression_classes(classes):
