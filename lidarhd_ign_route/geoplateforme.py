@@ -116,7 +116,7 @@ class Geoplateforme:
 
     def points_de_repere(self, numero, gestionnaire):
         cql = "route=%s AND gestionnaire=%s" % (cql_texte(numero), cql_texte(gestionnaire))
-        return self.entites(PR, cql, ["geometrie", "identifiant_de_section", "libelle", "ordre", "abscisse",
+        return self.entites(PR, cql, ["geometrie", "identifiant_de_section", "libelle", "numero", "ordre", "abscisse",
                                        "type_de_pr", "statut", "sources", "date_de_confirmation"])
 
     def dalles(self, bbox):
