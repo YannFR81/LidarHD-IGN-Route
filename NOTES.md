@@ -15,5 +15,7 @@
   BD TOPO / ADMIN EXPRESS utilisés (vérifiés sur le WFS, 273 RD gérées par le Tarn).
 - **Mode PR passé en v1 :** PR de la BD TOPO (`point_de_repere`, source CD81) ; RD84 Tarn = 60 PR sur
   4 sections, numérotation reprise à chaque section.
+- **Dépôt GitHub :** `YannFR81/LidarHD-IGN-Route`, **privé tant que l'extension n'est pas aboutie**
+  (décision YannFR81). Dossier local : `Documents\Projets\lidar-routes`.
 - **Données locales :** 24 dalles RD84 Graulhet–Damiatte dans `D:\LidarHD` (4,3 Go).
 - **En suspens :** installation QGIS / PDAL (OSGeo4W) en cours chez YannFR81 ; questions ouvertes §10 du cahier.
