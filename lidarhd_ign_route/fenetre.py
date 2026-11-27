@@ -450,6 +450,7 @@ class FenetreLidarRoute(QDialog):
                 ys.append(y)
         if not xs:
             return
+        self._afficher_trace(route, gest, tron)
         canvas = self.iface.mapCanvas()
         tr = QgsCoordinateTransform(QgsCoordinateReferenceSystem("EPSG:2154"),
                                     canvas.mapSettings().destinationCrs(), QgsProject.instance())
@@ -457,7 +458,30 @@ class FenetreLidarRoute(QDialog):
         emprise.scale(1.1)
         canvas.setExtent(emprise)
         canvas.refresh()
-        self._info("Carte cadrée sur la %s (%s)." % (route, gest))
+        self._info("Carte cadrée sur la %s (%s), tracé en rouge." % (route, gest))
+
+    def _afficher_trace(self, route, gest, tron):
+        """Couche temporaire du tracé BD TOPO (rouge, au-dessus), remplacée à chaque zoom."""
+        from qgis.core import QgsFeature, QgsGeometry, QgsLineSymbol, QgsPointXY, QgsVectorLayer
+        projet = QgsProject.instance()
+        for c in list(projet.mapLayers().values()):
+            if c.customProperty("lidarhd_ign_route/trace"):
+                projet.removeMapLayer(c)
+        couche = QgsVectorLayer("LineString?crs=EPSG:2154", "trace", "memory")
+        couche.setCustomProperty("lidarhd_ign_route/trace", True)
+        entites = []
+        for t in tron:
+            coords = (t["geom"] or {}).get("coordinates", [])
+            if len(coords) >= 2:
+                f = QgsFeature()
+                f.setGeometry(QgsGeometry.fromPolylineXY([QgsPointXY(c[0], c[1]) for c in coords]))
+                entites.append(f)
+        couche.dataProvider().addFeatures(entites)
+        couche.setRenderer(couche.renderer().__class__(QgsLineSymbol.createSimple(
+            {"line_color": "220,30,30,220", "line_width": "1.2"})))
+        couche.setName("Tracé %s (%s) — BD TOPO" % (route, gest))
+        projet.addMapLayer(couche, False)
+        projet.layerTreeRoot().insertLayer(0, couche)
 
     def _effacer_marques(self):
         if self.outil:
