@@ -128,6 +128,11 @@ class FenetreLidarRoute(QDialog):
         ligne.addWidget(bt_fond)
         ligne.addWidget(bt_zoom)
         form.addRow("Fond de carte", ligne)
+        bt_dalles = QPushButton("Afficher les dalles de la zone visible (vert : disponibles, rouge : à télécharger)")
+        bt_dalles.setToolTip("Grille des dalles LiDAR HD de 1 km sur la partie de carte affichée, "
+                             "comparée au dossier des dalles locales (onglet Sources et sorties)")
+        bt_dalles.clicked.connect(self._afficher_dalles)
+        form.addRow("", bt_dalles)
 
         self.cb_mode = QComboBox()
         for cle, texte in MODES.items():
@@ -460,6 +465,26 @@ class FenetreLidarRoute(QDialog):
         canvas.refresh()
         self._info("Carte cadrée sur la %s (%s), tracé en rouge." % (route, gest))
 
+    def _afficher_dalles(self):
+        """Grille des dalles sur l'emprise visible de la carte."""
+        from . import couche_dalles
+        canvas = self.iface.mapCanvas()
+        tr = QgsCoordinateTransform(canvas.mapSettings().destinationCrs(),
+                                    QgsCoordinateReferenceSystem("EPSG:2154"), QgsProject.instance())
+        e = tr.transformBoundingBox(canvas.extent())
+        surface_km2 = e.width() * e.height() / 1e6
+        if surface_km2 > 4000:
+            self._info("Zone affichée trop grande (%.0f km²) : rapproche-toi (4 000 km² au plus, soit environ "
+                       "60 × 60 km)." % surface_km2, erreur=True)
+            return
+        dalles = self._attente(self.gp.dalles, (e.xMinimum(), e.yMinimum(), e.xMaximum(), e.yMaximum()))
+        if dalles is None:
+            return
+        couche, nb_ok, nb_manque = couche_dalles.construire(dalles, self.fw_dalles.filePath())
+        couche_dalles.afficher(couche)
+        self._info("%d dalle(s) disponible(s) dans le dossier, %d à télécharger dans la zone affichée "
+                   "(liens dans la table attributaire de la couche « Dalles LiDAR HD »)." % (nb_ok, nb_manque))
+
     def _afficher_trace(self, route, gest, tron):
         """Couche temporaire du tracé BD TOPO (rouge, au-dessus), remplacée à chaque zoom."""
         from qgis.core import QgsFeature, QgsGeometry, QgsLineSymbol, QgsPointXY, QgsVectorLayer
@@ -613,7 +638,12 @@ class FenetreLidarRoute(QDialog):
                      "Télécharge-les dans ce dossier, puis relance." % (
                          len(r["manquantes"]), tache.p.dossier_dalles, ", ".join(r["manquantes"]), liens))
             self._info(texte, erreur=True)
-            QMessageBox.warning(self, titre, texte)
+            from . import couche_dalles
+            couche, _ok, _manque = couche_dalles.construire(r["dalles"], tache.p.dossier_dalles,
+                                                             "Dalles LiDAR HD du tronçon")
+            couche_dalles.afficher(couche)
+            QMessageBox.warning(self, titre, texte + "\n\nLa grille des dalles du tronçon est affichée sur la carte "
+                                "(vert : disponibles, rouge : à télécharger).")
             return
         s = r["stats"]
         nom = os.path.basename(r["dossier"])
