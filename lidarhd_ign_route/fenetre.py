@@ -4,7 +4,7 @@ from qgis.core import QgsSettings
 from qgis.gui import QgsFileWidget, QgsMapLayerComboBox
 from qgis.PyQt.QtCore import Qt
 from qgis.PyQt.QtWidgets import (
-    QApplication, QCheckBox, QComboBox, QDialog, QDialogButtonBox, QDoubleSpinBox, QFormLayout, QGroupBox,
+    QApplication, QCheckBox, QComboBox, QCompleter, QDialog, QDialogButtonBox, QDoubleSpinBox, QFormLayout, QGroupBox,
     QHBoxLayout, QLabel, QMessageBox, QPushButton, QStackedWidget, QTabWidget, QVBoxLayout, QWidget,
 )
 
@@ -77,12 +77,23 @@ class FenetreLidarRoute(QDialog):
 
         ligne = QHBoxLayout()
         self.cb_route = QComboBox()
+        self.cb_route.setEditable(True)   # liste cherchable : taper « 84 » propose D84, D84A, D184…
+        self.cb_route.setInsertPolicy(enum(QComboBox, "InsertPolicy", "NoInsert"))
+        self.cb_route.lineEdit().setPlaceholderText("Taper un numéro pour filtrer (ex. 84)")
+        completer = self.cb_route.completer()
+        completer.setFilterMode(enum(Qt, "MatchFlag", "MatchContains"))
+        completer.setCompletionMode(enum(QCompleter, "CompletionMode", "PopupCompletion"))
+        completer.setCaseSensitivity(enum(Qt, "CaseSensitivity", "CaseInsensitive"))
+        self.cb_route.setMaxVisibleItems(20)
+        self.cb_route.setToolTip("Toutes les routes départementales du département choisi")
         self.cb_route.currentIndexChanged.connect(self._route_changee)
+        self.lab_nb_routes = QLabel()
         bt = QPushButton("↻")
         bt.setToolTip("Recharger la liste des routes depuis la Géoplateforme")
         bt.setFixedWidth(32)
         bt.clicked.connect(lambda: self.charger_routes(forcer=True))
         ligne.addWidget(self.cb_route, 1)
+        ligne.addWidget(self.lab_nb_routes)
         ligne.addWidget(bt)
         form.addRow("Route", ligne)
 
@@ -321,10 +332,17 @@ class FenetreLidarRoute(QDialog):
         i = self.cb_route.findText(precedente)
         self.cb_route.setCurrentIndex(i if i >= 0 else 0)
         self.cb_route.blockSignals(False)
+        self.lab_nb_routes.setText("%d RD" % len(routes or []))
         if routes is not None:
             self._info("%d routes départementales pour %s." % (len(routes), gest) if routes
                        else "Aucune route départementale trouvée pour « %s »." % gest, erreur=not routes)
         self._route_changee()
+
+    def route_choisie(self):
+        """Numéro saisi s'il figure dans la liste (insensible à la casse : « d84 » → « D84 »), sinon ''."""
+        texte = self.cb_route.currentText().strip()
+        i = self.cb_route.findText(texte, enum(Qt, "MatchFlag", "MatchFixedString"))
+        return self.cb_route.itemText(i) if i >= 0 else ""
 
     def _route_changee(self, *_args):
         self.sections = {}
@@ -338,7 +356,7 @@ class FenetreLidarRoute(QDialog):
         self._charger_selon_mode()
 
     def _charger_selon_mode(self):
-        route, gest, mode = self.cb_route.currentText(), self.gestionnaire(), self.cb_mode.currentData()
+        route, gest, mode = self.route_choisie(), self.gestionnaire(), self.cb_mode.currentData()
         if not route:
             return
         if mode == "communes" and self.cb_com_debut.count() == 0:
@@ -407,7 +425,7 @@ class FenetreLidarRoute(QDialog):
         couche = self.cb_couche.currentLayer()
         return Parametres(
             gestionnaire=self.gestionnaire(),
-            route=self.cb_route.currentText(),
+            route=self.route_choisie(),
             mode=self.cb_mode.currentData(),
             commune_debut=self.cb_com_debut.currentData() or "",
             commune_fin=self.cb_com_fin.currentData() or "",
@@ -455,7 +473,7 @@ class FenetreLidarRoute(QDialog):
     def _sauver(self):
         s = QgsSettings()
         s.setValue(CLE + "gestionnaire", self.gestionnaire())
-        s.setValue(CLE + "route", self.cb_route.currentText())
+        s.setValue(CLE + "route", self.route_choisie())
         s.setValue(CLE + "mode", self.cb_mode.currentData())
         s.setValue(CLE + "largeur", self.sp_largeur.value())
         s.setValue(CLE + "asymetrique", self.ck_asym.isChecked())
