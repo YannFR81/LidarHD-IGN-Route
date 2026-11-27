@@ -449,11 +449,13 @@ class FenetreLidarRoute(QDialog):
         tron = self._attente(self.gp.troncons, route, gest)
         if not tron:
             return
+        from .moteur import _coords   # LineString ou MultiLineString (relecture Antigravity #118)
         xs, ys = [], []
         for t in tron:
-            for x, y, *_z in (t["geom"] or {}).get("coordinates", []):
-                xs.append(x)
-                ys.append(y)
+            for ligne in _coords(t["geom"]):
+                for x, y in ligne:
+                    xs.append(x)
+                    ys.append(y)
         if not xs:
             return
         self._afficher_trace(route, gest, tron)
@@ -510,7 +512,9 @@ class FenetreLidarRoute(QDialog):
 
     def _afficher_trace(self, route, gest, tron):
         """Couche temporaire du tracé BD TOPO (rouge, au-dessus), remplacée à chaque zoom."""
-        from qgis.core import QgsFeature, QgsGeometry, QgsLineSymbol, QgsPointXY, QgsVectorLayer
+        from qgis.core import (QgsFeature, QgsGeometry, QgsLineSymbol, QgsPointXY, QgsSingleSymbolRenderer,
+                               QgsVectorLayer)
+        from .moteur import _coords
         projet = QgsProject.instance()
         for c in list(projet.mapLayers().values()):
             if c.customProperty("lidarhd_ign_route/trace"):
@@ -519,13 +523,13 @@ class FenetreLidarRoute(QDialog):
         couche.setCustomProperty("lidarhd_ign_route/trace", True)
         entites = []
         for t in tron:
-            coords = (t["geom"] or {}).get("coordinates", [])
-            if len(coords) >= 2:
-                f = QgsFeature()
-                f.setGeometry(QgsGeometry.fromPolylineXY([QgsPointXY(c[0], c[1]) for c in coords]))
-                entites.append(f)
+            for coords in _coords(t["geom"]):
+                if len(coords) >= 2:
+                    f = QgsFeature()
+                    f.setGeometry(QgsGeometry.fromPolylineXY([QgsPointXY(x, y) for x, y in coords]))
+                    entites.append(f)
         couche.dataProvider().addFeatures(entites)
-        couche.setRenderer(couche.renderer().__class__(QgsLineSymbol.createSimple(
+        couche.setRenderer(QgsSingleSymbolRenderer(QgsLineSymbol.createSimple(
             {"line_color": "220,30,30,220", "line_width": "1.2"})))
         couche.setName("Tracé %s (%s) — BD TOPO" % (route, gest))
         projet.addMapLayer(couche, False)
