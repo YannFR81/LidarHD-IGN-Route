@@ -170,6 +170,7 @@ def preparer_entrees(p, projet=None):
             g = QgsGeometry(f.geometry())
             if g.isEmpty():
                 continue
+            g.convertToStraightSegment()   # arcs (DXF, GPKG courbes) → segments
             g.transform(tr)
             parties = g.asMultiPolyline() if g.isMultipart() else [g.asPolyline()]
             for partie in parties:
@@ -226,7 +227,8 @@ def construire_axe(p, gp, entrees, alertes):
         def trouver(section, libelle):
             for e in prs:
                 pr = e["props"]
-                if pr.get("identifiant_de_section") == section and str(pr.get("libelle")) == str(libelle) \
+                nom = str(pr.get("libelle") or pr.get("numero") or "")   # même repli que geoplateforme.sections_pr
+                if pr.get("identifiant_de_section") == section and nom == str(libelle) \
                         and pr.get("type_de_pr") in ("PR", "PR0", "PRF") and e["geom"]:
                     if pr.get("statut") == "Calculé":
                         alertes.append("PR %s de %s : position calculée (non confirmée par le Département)." % (libelle, section))
@@ -264,9 +266,9 @@ def executer(p, entrees, tache=None, gp=None):
         if tache is not None:
             if tache.isCanceled():
                 raise Annulation()
-            tache.setProgress(pourcent)
             if texte:
-                tache.etape = texte
+                tache.etape = texte   # avant setProgress : la fenêtre lit l'étape à chaque progression
+            tache.setProgress(pourcent)
 
     # 1. axe et corridor (Lambert 93)
     avancer(1, "Axe de la route")

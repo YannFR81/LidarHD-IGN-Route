@@ -158,7 +158,7 @@ class Geoplateforme:
         """
         cql = "route=%s AND gestionnaire=%s" % (cql_texte(numero), cql_texte(gestionnaire))
         champs = ["identifiant_de_section", "libelle", "numero", "ordre", "abscisse", "type_de_pr", "statut", "cote"]
-        sections = {}
+        sections = {}  # libellé : « libelle », à défaut « numero » (même repli dans moteur.construire_axe)
         for p in self.objets(PR, cql, champs):
             sec = p.get("identifiant_de_section")
             if not sec:
