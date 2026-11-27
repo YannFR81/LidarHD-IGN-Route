@@ -1,0 +1,80 @@
+"""Dalles LiDAR HD et pipelines PDAL. Module sans dépendance à QGIS.
+
+Une dalle couvre 1 km × 1 km ; ``coordonnees_nw`` = « XXXX-YYYY » en km = coin nord-ouest (Lambert 93).
+"""
+
+import glob
+import json
+import os
+import re
+
+TAILLE = 1000.0
+
+
+def emprise_dalle(coordonnees_nw):
+    """(xmin, ymin, xmax, ymax) en mètres depuis « 0619-6292 »."""
+    m = re.match(r"^\s*(\d+)\s*-\s*(\d+)\s*$", coordonnees_nw or "")
+    if not m:
+        raise ValueError("coordonnées de dalle illisibles : %r" % coordonnees_nw)
+    x0, y1 = int(m.group(1)) * TAILLE, int(m.group(2)) * TAILLE
+    return (x0, y1 - TAILLE, x0 + TAILLE, y1)
+
+
+def fichier_local(dossier, coordonnees_nw):
+    """Chemin d'une dalle nuage déjà téléchargée dans le dossier (ou sous-dossiers), sinon None."""
+    if not dossier or not os.path.isdir(dossier):
+        return None
+    x, y = coordonnees_nw.split("-")
+    motif = "LHD_FXX_%s_%s_PTS_*.laz" % (x.strip(), y.strip())
+    trouves = sorted(glob.glob(os.path.join(dossier, "**", motif), recursive=True))
+    return trouves[0] if trouves else None
+
+
+def source_dalle(dalle, dossier_local):
+    """Fichier local si présent, sinon l'URL de téléchargement (lecture à distance du COPC)."""
+    return fichier_local(dossier_local, dalle["coordonnees_nw"]) or dalle["url_npl"]
+
+
+def expression_classes(classes):
+    return " || ".join("Classification == %d" % int(c) for c in sorted(classes))
+
+
+def pipeline_dalle(source, polygone_wkt, classes, sortie, scr_sortie="EPSG:2154", threads=4):
+    """Pipeline PDAL : lecture COPC limitée au polygone (seuls les blocs utiles sont lus), tri par classe,
+    reprojection éventuelle, écriture LAZ 1.4."""
+    etapes = [
+        {"type": "readers.copc", "filename": source, "polygon": polygone_wkt, "threads": threads},
+        {"type": "filters.expression", "expression": expression_classes(classes)},
+    ]
+    if scr_sortie != "EPSG:2154":
+        etapes.append({"type": "filters.reprojection", "in_srs": "EPSG:2154", "out_srs": scr_sortie})
+    etapes.append({"type": "writers.las", "filename": sortie, "compression": True, "minor_version": 4,
+                   "dataformat_id": 6, "a_srs": scr_sortie, "forward": "all"})
+    return {"pipeline": etapes}
+
+
+def pipeline_fusion(fichiers, sortie, scr_sortie):
+    """Fusion des morceaux par dalle en un seul LAZ (en flux, sans tout charger en mémoire)."""
+    etapes = [{"type": "readers.las", "filename": f} for f in fichiers]
+    etapes.append({"type": "filters.merge"})
+    etapes.append({"type": "writers.las", "filename": sortie, "compression": True, "minor_version": 4,
+                   "dataformat_id": 6, "a_srs": scr_sortie, "forward": "all"})
+    return {"pipeline": etapes}
+
+
+def ecrire_json(pipeline, chemin):
+    with open(chemin, "w", encoding="utf-8") as f:
+        json.dump(pipeline, f, indent=1, ensure_ascii=False)
+    return chemin
+
+
+def eclaircir_plus_bas(x, y, z, pas):
+    """Indices des points à garder : le plus bas de chaque maille carrée de « pas » m (numpy)."""
+    import numpy as np
+    ix = np.floor(np.asarray(x) / pas).astype(np.int64)
+    iy = np.floor(np.asarray(y) / pas).astype(np.int64)
+    ordre = np.lexsort((np.asarray(z), iy, ix))           # par maille, puis z croissant
+    ix_o, iy_o = ix[ordre], iy[ordre]
+    premier = np.ones(len(ordre), dtype=bool)
+    premier[1:] = (ix_o[1:] != ix_o[:-1]) | (iy_o[1:] != iy_o[:-1])
+    return np.sort(ordre[premier])

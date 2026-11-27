@@ -1,0 +1,57 @@
+import os
+
+import pytest
+
+from lidarhd_ign_route.dalles import (
+    emprise_dalle, expression_classes, fichier_local, pipeline_dalle, pipeline_fusion, source_dalle,
+)
+
+
+def test_emprise_dalle_coin_nord_ouest():
+    assert emprise_dalle("0619-6292") == (619000.0, 6291000.0, 620000.0, 6292000.0)
+    with pytest.raises(ValueError):
+        emprise_dalle("n'importe quoi")
+
+
+def test_fichier_local_et_source(tmp_path):
+    sous = tmp_path / "bloc"
+    sous.mkdir()
+    f = sous / "LHD_FXX_0619_6292_PTS_LAMB93_IGN69.copc.laz"
+    f.write_bytes(b"LASF")
+    assert fichier_local(str(tmp_path), "0619-6292") == str(f)
+    assert fichier_local(str(tmp_path), "0620-6292") is None
+    assert fichier_local("", "0619-6292") is None
+    dalle = {"coordonnees_nw": "0620-6292", "url_npl": "https://exemple/dalle.copc.laz"}
+    assert source_dalle(dalle, str(tmp_path)) == "https://exemple/dalle.copc.laz"
+
+
+def test_expression_classes():
+    assert expression_classes((66, 2)) == "Classification == 2 || Classification == 66"
+
+
+def test_pipeline_dalle_lambert93_sans_reprojection():
+    p = pipeline_dalle("d.laz", "POLYGON((0 0,1 0,1 1,0 0))", (2, 66), "s.laz")["pipeline"]
+    assert [e["type"] for e in p] == ["readers.copc", "filters.expression", "writers.las"]
+    assert p[0]["polygon"].startswith("POLYGON")
+    assert p[-1]["a_srs"] == "EPSG:2154"
+
+
+def test_pipeline_dalle_cc44_reprojette():
+    p = pipeline_dalle("d.laz", "POLYGON((0 0,1 0,1 1,0 0))", (2,), "s.laz", "EPSG:3944")["pipeline"]
+    assert p[2] == {"type": "filters.reprojection", "in_srs": "EPSG:2154", "out_srs": "EPSG:3944"}
+    assert p[-1]["a_srs"] == "EPSG:3944"
+
+
+def test_pipeline_fusion():
+    p = pipeline_fusion(["a.laz", "b.laz"], "s.laz", "EPSG:2154")["pipeline"]
+    assert [e["type"] for e in p] == ["readers.las", "readers.las", "filters.merge", "writers.las"]
+
+
+def test_eclaircir_plus_bas():
+    np = pytest.importorskip("numpy")
+    from lidarhd_ign_route.dalles import eclaircir_plus_bas
+    x = np.array([0.1, 0.2, 0.9, 1.5, 1.6])
+    y = np.array([0.1, 0.5, 0.9, 0.2, 0.3])
+    z = np.array([10.0, 9.0, 11.0, 5.0, 4.0])
+    garde = eclaircir_plus_bas(x, y, z, 1.0)
+    assert list(garde) == [1, 4]   # maille (0,0) : z=9 ; maille (1,0) : z=4
