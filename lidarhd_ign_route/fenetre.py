@@ -1,11 +1,13 @@
 """Fenêtre principale de l'extension (construite en code, compatible QGIS 3 et 4)."""
 
-from qgis.core import QgsSettings
+import os
+
+from qgis.core import QgsApplication, QgsSettings
 from qgis.gui import QgsFileWidget, QgsMapLayerComboBox
 from qgis.PyQt.QtCore import Qt
 from qgis.PyQt.QtWidgets import (
     QApplication, QCheckBox, QComboBox, QCompleter, QDialog, QDialogButtonBox, QDoubleSpinBox, QFormLayout, QGroupBox,
-    QHBoxLayout, QLabel, QMessageBox, QPushButton, QStackedWidget, QTabWidget, QVBoxLayout, QWidget,
+    QHBoxLayout, QLabel, QMessageBox, QProgressBar, QPushButton, QStackedWidget, QTabWidget, QVBoxLayout, QWidget,
 )
 
 from .compat import enum, fetch_qgis, filtre_couches_lignes
@@ -54,9 +56,21 @@ class FenetreLidarRoute(QDialog):
         boutons.accepted.connect(self.lancer)
         boutons.rejected.connect(self.reject)
 
+        self.tache = None
+        self.barre = QProgressBar()
+        self.barre.setTextVisible(True)
+        self.barre.hide()
+        self.bouton_annuler = QPushButton("Annuler l’extraction")
+        self.bouton_annuler.clicked.connect(self._annuler)
+        self.bouton_annuler.hide()
+        ligne_barre = QHBoxLayout()
+        ligne_barre.addWidget(self.barre, 1)
+        ligne_barre.addWidget(self.bouton_annuler)
+
         lay = QVBoxLayout(self)
         lay.addWidget(onglets)
         lay.addWidget(self.message)
+        lay.addLayout(ligne_barre)
         lay.addWidget(boutons)
 
         self._restaurer()
@@ -200,7 +214,7 @@ class FenetreLidarRoute(QDialog):
         f.addRow("À gauche (sens de l’axe)", self.sp_gauche)
         f.addRow("À droite (sens de l’axe)", self.sp_droite)
         f.addRow("Marge aux extrémités", self.sp_marge)
-        self.lab_estimation = QLabel("Surface et nombre de points : estimés au lancement (moteur à venir).")
+        self.lab_estimation = QLabel("Longueur, surface et nombre de points : affichés après l’extraction.")
         self.lab_estimation.setWordWrap(True)
         f.addRow(self.lab_estimation)
         v.addWidget(g)
@@ -482,11 +496,60 @@ class FenetreLidarRoute(QDialog):
             self._info("\n".join("• " + e for e in erreurs), erreur=True)
             return
         self._sauver()
-        self._info("")
-        QMessageBox.information(
-            self, "LiDAR HD IGN Route",
-            "Paramètres valides :\n\n%s\n\nLe moteur d’extraction (corridor, lecture des dalles, MNT, courbes) "
-            "arrive dans la prochaine version." % p.resume())
+        from .moteur import ErreurMoteur, TacheExtraction, preparer_entrees
+        try:
+            entrees = preparer_entrees(p)
+        except ErreurMoteur as e:
+            self._info(str(e), erreur=True)
+            return
+        self.tache = TacheExtraction(p, entrees, self._extraction_finie)
+        self.tache.progressChanged.connect(self._progression)
+        self.bouton_lancer.setEnabled(False)
+        self.barre.setValue(0)
+        self.barre.show()
+        self.bouton_annuler.show()
+        self._info("Extraction en cours : %s" % p.resume())
+        QgsApplication.taskManager().addTask(self.tache)
+
+    def _progression(self, valeur):
+        self.barre.setValue(int(valeur))
+        if self.tache is not None and self.tache.etape:
+            self.barre.setFormat("%s — %%p %%" % self.tache.etape)
+
+    def _annuler(self):
+        if self.tache is not None:
+            self.tache.cancel()
+
+    def _extraction_finie(self, tache, ok):
+        from .moteur import ajouter_au_projet
+        self.tache = None
+        self.bouton_lancer.setEnabled(True)
+        self.barre.hide()
+        self.bouton_annuler.hide()
+        titre = "LiDAR HD IGN Route"
+        if not ok:
+            self._info(tache.erreur or "Échec de l’extraction.", erreur=True)
+            self.iface.messageBar().pushCritical(titre, (tache.erreur or "Échec").splitlines()[0])
+            return
+        r = tache.resultat
+        if r.get("statut") == "dalles_manquantes":
+            liens = r["fichiers"].get("liens") or r["fichiers"].get("liens_mnt")
+            texte = ("%d dalle(s) manquante(s) dans %s : %s.\nLeurs liens de téléchargement sont dans :\n%s\n"
+                     "Télécharge-les dans ce dossier, puis relance." % (
+                         len(r["manquantes"]), tache.p.dossier_dalles, ", ".join(r["manquantes"]), liens))
+            self._info(texte, erreur=True)
+            QMessageBox.warning(self, titre, texte)
+            return
+        s = r["stats"]
+        nom = os.path.basename(r["dossier"])
+        ajouter_au_projet(r, nom)
+        resume = "Terminé en %.0f s : axe %.0f m, corridor %.1f ha" % (s["duree"], s["longueur_axe"], s["surface_corridor"] / 1e4)
+        if s.get("points"):
+            resume += ", %s points (%.1f/m²)" % ("{:,}".format(s["points"]).replace(",", " "), s["densite"])
+        self.lab_estimation.setText(resume + ".")
+        alertes = ("\nPoints d’attention :\n• " + "\n• ".join(r["alertes"])) if r["alertes"] else ""
+        self._info("%s.\nRésultats : %s%s" % (resume, r["dossier"], alertes), erreur=False)
+        self.iface.messageBar().pushSuccess(titre, "%s — %s" % (resume, r["dossier"]))
 
     # ------------------------------------------------------------------ réglages mémorisés
     def _sauver(self):

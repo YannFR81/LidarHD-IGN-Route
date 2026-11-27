@@ -239,6 +239,23 @@ def troncon_entre_points(graphe, pa, pb, marge=0.0, decalage_a=0.0, decalage_b=0
     s0, s1 = sa + decalage_a, sb + decalage_b
     if s1 <= s0:
         raise ErreurAxe("Le point de fin est avant le point de début le long de la route.")
+    # abscisse ou marge au-delà du tronçon voisin : on continue de suivre la route tant qu'elle existe
+    for _ in range(50):
+        total = longueur(ligne)
+        if s1 + marge <= total:
+            break
+        plus = _ajouter_voisin(graphe, ligne, _cle(ligne[-1]), au_debut=False)
+        if len(plus) == len(ligne):
+            break
+        ligne = plus
+    for _ in range(50):
+        if s0 - marge >= 0:
+            break
+        plus = _ajouter_voisin(graphe, ligne, _cle(ligne[0]), au_debut=True)
+        if len(plus) == len(ligne):
+            break
+        ajout = longueur(plus) - longueur(ligne)
+        ligne, s0, s1 = plus, s0 + ajout, s1 + ajout
     total = longueur(ligne)
     res = morceau(ligne, s0 - marge, s1 + marge)
     manque_avant, manque_apres = max(0.0, marge - s0), max(0.0, s1 + marge - total)

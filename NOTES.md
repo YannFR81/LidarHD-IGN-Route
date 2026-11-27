@@ -1,5 +1,22 @@
 # Notes de suivi
 
+## 2026-11-28 (nuit) — Claude — moteur d'extraction
+- **Fait :** `moteur.py` (QgsTask ; pdal, pdal_wrench, GDAL en sous-processus annulables) branché sur « Lancer » :
+  axe (BD TOPO, graphe) → corridor (QgsGeometry, largeurs gauche/droite possibles) → dalles qui recoupent le
+  corridor (WFS métadonnées) → **lecture locale uniquement** (sinon `liens_dalles_manquantes.txt` et arrêt) →
+  PDAL par dalle (COPC limité au polygone, classes, reprojection) → fusion → éclaircissement en 2 passes (option)
+  → MNT `pdal_wrench to_raster_tin` + `gdalwarp -cutline -crop_to_cutline -tap` → `gdal_contour -3d` + champ
+  `maitresse` + DXF (calques COURBES / COURBES_MAITRESSES) → axe.gpkg, corridor.gpkg, rapport.html → couches
+  ajoutées au projet dans un groupe.
+- **Relecture Antigravity (#111) prise en compte :** abscisse au-delà du tronçon voisin (suit la route),
+  éclaircissement exact aux bords de dalles. Antigravity a écrit `tests/test_rapport.py` (fc12533).
+- **Essai réel :** RD84, section 81-D84-U-4, PR 23 → PR 25, CC44, dalles `D:\LidarHD` : 140 s, axe 2 091 m,
+  corridor 44,9 ha, 6 dalles, 5 644 033 points de sol (12,6 pts/m²), MNT 0,5 m (145–204 m), 4 202 courbes dont
+  887 maîtresses (multiples de 5 m). Sorties dans `D:\LidarHD\sorties_essai\` (un premier dossier `…-0015`
+  incomplet vient de l'essai qui avait échoué à l'export DXF).
+- **Non testé en réel :** modes communes, clics, axe utilisateur ; option MNT IGN ; éclaircissement ; fenêtre
+  QGIS avec le moteur (à faire par YannFR81 après redémarrage de QGIS).
+
 ## 2026-11-27 (soir) — Claude — interface v0.1.0
 - **Fait :** squelette de l'extension `lidarhd_ign_route/` (QGIS 3.34 → 4.x, Qt5/Qt6) :
   - `fenetre.py` : fenêtre à 3 onglets (Route / Corridor et points / Sources et sorties), listes département →

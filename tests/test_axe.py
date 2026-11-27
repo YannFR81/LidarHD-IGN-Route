@@ -64,6 +64,17 @@ def test_troncon_entre_deux_pr_avec_abscisses_et_marge():
     assert infos["ecart_a"] == pytest.approx(2) and infos["ecart_b"] == pytest.approx(2)
 
 
+def test_abscisse_au_dela_du_troncon_voisin_suit_la_route():
+    # route en L : 0→1000 vers l'est en 4 tronçons de 250 m, puis 1000 m vers le nord en 4 tronçons
+    lignes = [[(x, 0), (x + 250, 0)] for x in range(0, 1000, 250)]
+    lignes += [[(1000, y), (1000, y + 250)] for y in range(0, 1000, 250)]
+    g = Graphe(lignes)
+    # « PR » en (100, 0) + 50 m → fin en (900, 0) + 700 m : la fin doit tourner au nord, pas filer à l'est
+    ligne, _ = troncon_entre_points(g, (100, 0), (900, 0), decalage_a=50, decalage_b=700)
+    assert ligne[0] == pytest.approx((150, 0))
+    assert ligne[-1] == pytest.approx((1000, 600))
+
+
 def test_troncon_prolonge_au_dela_du_bout_de_route():
     g = Graphe(route_droite())
     ligne, _ = troncon_entre_points(g, (10, 0), (2990, 0), marge=50)
