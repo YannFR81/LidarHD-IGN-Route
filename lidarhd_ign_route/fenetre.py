@@ -2,7 +2,9 @@
 
 import os
 
-from qgis.core import QgsApplication, QgsSettings
+from qgis.core import (
+    QgsApplication, QgsCoordinateReferenceSystem, QgsCoordinateTransform, QgsProject, QgsRectangle, QgsSettings,
+)
 from qgis.gui import QgsFileWidget, QgsMapLayerComboBox
 from qgis.PyQt.QtCore import Qt
 from qgis.PyQt.QtWidgets import (
@@ -12,6 +14,7 @@ from qgis.PyQt.QtWidgets import (
 
 from .compat import enum, fetch_qgis, filtre_couches_lignes
 from .departements import DEPARTEMENTS
+from .fonds import FONDS, ajouter_fond
 from .geoplateforme import ErreurGeoplateforme, Geoplateforme, libelle_pr
 from .outil_carte import OutilDeuxPoints
 from .parametres import CLASSES, CLASSES_DEFAUT, LARGEUR_MAX, LARGEUR_MIN, MODES, SCR, Parametres
@@ -111,6 +114,20 @@ class FenetreLidarRoute(QDialog):
         ligne.addWidget(self.lab_nb_routes)
         ligne.addWidget(bt)
         form.addRow("Route", ligne)
+
+        ligne = QHBoxLayout()
+        self.cb_fond = QComboBox()
+        for cle, (nom, _uri, _f) in FONDS.items():
+            self.cb_fond.addItem(nom, cle)
+        bt_fond = QPushButton("Ajouter")
+        bt_fond.setToolTip("Ajoute ce fond de carte sous les couches du projet, pour se repérer")
+        bt_fond.clicked.connect(self._ajouter_fond)
+        bt_zoom = QPushButton("Zoomer sur la route")
+        bt_zoom.clicked.connect(self._zoomer_route)
+        ligne.addWidget(self.cb_fond, 1)
+        ligne.addWidget(bt_fond)
+        ligne.addWidget(bt_zoom)
+        form.addRow("Fond de carte", ligne)
 
         self.cb_mode = QComboBox()
         for cle, texte in MODES.items():
@@ -409,6 +426,39 @@ class FenetreLidarRoute(QDialog):
         if dernier and cb_pr.count():
             cb_pr.setCurrentIndex(cb_pr.count() - 1)
 
+    def _ajouter_fond(self):
+        cle = self.cb_fond.currentData()
+        if ajouter_fond(cle) is None:
+            self._info("Fond « %s » indisponible (réseau ?)." % FONDS[cle][0], erreur=True)
+        else:
+            self._info("Fond « %s » ajouté sous les couches du projet." % FONDS[cle][0])
+            QgsSettings().setValue(CLE + "fond", cle)
+
+    def _zoomer_route(self):
+        """Cadre la carte sur la route choisie (tronçons BD TOPO), dans le SCR de la carte."""
+        route, gest = self.route_choisie(), self.gestionnaire()
+        if not route:
+            self._info("Choisis d’abord une route.", erreur=True)
+            return
+        tron = self._attente(self.gp.troncons, route, gest)
+        if not tron:
+            return
+        xs, ys = [], []
+        for t in tron:
+            for x, y, *_z in (t["geom"] or {}).get("coordinates", []):
+                xs.append(x)
+                ys.append(y)
+        if not xs:
+            return
+        canvas = self.iface.mapCanvas()
+        tr = QgsCoordinateTransform(QgsCoordinateReferenceSystem("EPSG:2154"),
+                                    canvas.mapSettings().destinationCrs(), QgsProject.instance())
+        emprise = tr.transformBoundingBox(QgsRectangle(min(xs), min(ys), max(xs), max(ys)))
+        emprise.scale(1.1)
+        canvas.setExtent(emprise)
+        canvas.refresh()
+        self._info("Carte cadrée sur la %s (%s)." % (route, gest))
+
     def _effacer_marques(self):
         if self.outil:
             self.outil.nettoyer()
@@ -589,6 +639,8 @@ class FenetreLidarRoute(QDialog):
             self.cb_dep.setCurrentIndex(i)
         else:
             self.cb_dep.setEditText(gest)
+        i = self.cb_fond.findData(s.value(CLE + "fond", "plan"))
+        self.cb_fond.setCurrentIndex(max(i, 0))
         i = self.cb_mode.findData(s.value(CLE + "mode", "entiere"))
         self.cb_mode.setCurrentIndex(max(i, 0))
         self.pile.setCurrentIndex(self.pages[self.cb_mode.currentData()])
