@@ -34,6 +34,17 @@ def fichier_local(dossier, coordonnees_nw, sorte="nuage"):
     return trouves[0] if trouves else None
 
 
+def dalles_locales(dossier):
+    """{'0619-6291': chemin} des nuages LHD_FXX_XXXX_YYYY_PTS_*.laz présents dans le dossier (sous-dossiers compris)."""
+    res = {}
+    if dossier and os.path.isdir(dossier):
+        for chemin in sorted(glob.glob(os.path.join(dossier, "**", "LHD_FXX_*_*_PTS_*.laz"), recursive=True)):
+            m = re.match(r"LHD_FXX_(\d{4})_(\d{4})_PTS_", os.path.basename(chemin))
+            if m:
+                res.setdefault("%s-%s" % m.groups(), chemin)
+    return res
+
+
 def repartir(dalles, dossier, sorte="nuage"):
     """(présentes [(dalle, chemin)], manquantes [dalle]) — l'extension ne télécharge rien."""
     presentes, manquantes = [], []

@@ -1,10 +1,6 @@
 """Couche « grille des dalles » : un carré de 1 km par dalle LiDAR HD, vert si présente dans le dossier local,
 rouge si à télécharger (lien dans la table attributaire). Fil principal uniquement."""
 
-import glob
-import os
-import re
-
 from qgis.core import (
     QgsCategorizedSymbolRenderer, QgsFeature, QgsField, QgsFillSymbol, QgsGeometry, QgsPalLayerSettings,
     QgsProject, QgsRectangle, QgsRendererCategory, QgsTextFormat, QgsVectorLayer, QgsVectorLayerSimpleLabeling,
@@ -12,21 +8,10 @@ from qgis.core import (
 from qgis.PyQt.QtCore import QVariant
 from qgis.PyQt.QtGui import QColor
 
-from .dalles import emprise_dalle, fichier_local
+from .dalles import dalles_locales, emprise_dalle, fichier_local
 
 PROPRIETE = "lidarhd_ign_route/dalles"
 LOCALE, A_TELECHARGER = "disponible", "à télécharger"
-
-
-def dalles_locales(dossier):
-    """{'0619-6291': chemin} des nuages LHD_FXX_XXXX_YYYY_PTS_*.laz présents dans le dossier (sous-dossiers compris)."""
-    res = {}
-    if dossier and os.path.isdir(dossier):
-        for chemin in glob.glob(os.path.join(dossier, "**", "LHD_FXX_*_*_PTS_*.laz"), recursive=True):
-            m = re.match(r"LHD_FXX_(\d{4})_(\d{4})_PTS_", os.path.basename(chemin))
-            if m:
-                res.setdefault("%s-%s" % m.groups(), chemin)
-    return res
 
 
 def construire(dalles_wfs, dossier, nom="Dalles LiDAR HD"):
