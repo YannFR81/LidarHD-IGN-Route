@@ -1,5 +1,16 @@
 # Notes de suivi
 
+## 2026-11-28 (nuit, suite) — Claude — essais dans QGIS et fonds de carte
+- **Essais réels dans la fenêtre QGIS :** mode PR (D84 PR 23 → 25, CC44) et mode deux clics (859 m,
+  2 484 146 points en 38 s) : OK, couches ajoutées au projet.
+- **Fonds de carte (demande YannFR81) :** OpenStreetMap et photos aériennes IGN seulement (`fonds.py`), ajoutés
+  sous les couches. SCAN 25 écarté : le GetCapabilities privé (clé `ign_scan_ws`) annonce une adresse GetTile
+  sans la clé → 401 dans QGIS ; la source XYZ de remplacement ne s'affichait pas non plus.
+- **« Zoomer sur la route »** : cadre la carte et dessine le tracé BD TOPO en rouge (couche temporaire repérée
+  par la propriété `lidarhd_ign_route/trace`).
+- **Recharger l'extension sans redémarrer QGIS :** console Python, `qgis.utils.reloadPlugin('lidarhd_ign_route')`.
+- **Restent à essayer :** modes communes et axe utilisateur, option MNT IGN, éclaircissement.
+
 ## 2026-11-28 (nuit) — Claude — moteur d'extraction
 - **Fait :** `moteur.py` (QgsTask ; pdal, pdal_wrench, GDAL en sous-processus annulables) branché sur « Lancer » :
   axe (BD TOPO, graphe) → corridor (QgsGeometry, largeurs gauche/droite possibles) → dalles qui recoupent le
