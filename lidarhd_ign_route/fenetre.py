@@ -37,6 +37,7 @@ class FenetreLidarRoute(QDialog):
         self.scr_clics = ""
         self.outil = None
         self.outil_precedent = None
+        self._gest_charge = None
         self.setWindowTitle("LiDAR HD IGN Route")
         self.setMinimumWidth(520)
 
@@ -322,6 +323,8 @@ class FenetreLidarRoute(QDialog):
         gest = self.gestionnaire()
         if not gest:
             return
+        if not forcer and gest == self._gest_charge and self.cb_route.count():
+            return   # même département (ex. perte de focus) : on garde les listes déjà chargées
         if forcer:
             self.gp._cache.clear()
         precedente = self.cb_route.currentText() or QgsSettings().value(CLE + "route", "")
@@ -334,6 +337,7 @@ class FenetreLidarRoute(QDialog):
         self.cb_route.setCurrentIndex(i if i >= 0 else 0)
         self.cb_route.blockSignals(False)
         self.lab_nb_routes.setText("%d RD" % len(routes or []))
+        self._gest_charge = gest if routes else None
         if routes is not None:
             self._info("%d routes départementales pour %s." % (len(routes), gest) if routes
                        else "Aucune route départementale trouvée pour « %s »." % gest, erreur=not routes)
@@ -389,8 +393,21 @@ class FenetreLidarRoute(QDialog):
         if dernier and cb_pr.count():
             cb_pr.setCurrentIndex(cb_pr.count() - 1)
 
+    def _effacer_marques(self):
+        if self.outil:
+            self.outil.nettoyer()
+
+    def reject(self):
+        self._effacer_marques()
+        super().reject()
+
+    def closeEvent(self, event):
+        self._effacer_marques()
+        super().closeEvent(event)
+
     def _demarrer_clics(self):
         canvas = self.iface.mapCanvas()
+        self._effacer_marques()
         self.outil = OutilDeuxPoints(canvas)
         self.outil.termine.connect(self._clics_termines)
         self.outil.annule.connect(self._clics_annules)
@@ -488,6 +505,13 @@ class FenetreLidarRoute(QDialog):
         s.setValue(CLE + "equidistance", self.sp_equi.value())
         s.setValue(CLE + "maitresse", self.sp_maitresse.value())
         s.setValue(CLE + "scr", self.cb_scr.currentData())
+        for cle, ck in self._cases().items():
+            s.setValue(CLE + cle, ck.isChecked())
+        s.setValue(CLE + "pas_eclaircissement", self.sp_pas.value())
+
+    def _cases(self):
+        return {"eclaircir": self.ck_eclaircir, "mnt_ign": self.ck_mnt_ign, "sortie_nuage": self.ck_nuage,
+                "sortie_mnt": self.ck_mnt, "sortie_courbes": self.ck_courbes}
 
     def _restaurer(self):
         s = QgsSettings()
@@ -519,6 +543,11 @@ class FenetreLidarRoute(QDialog):
         self.sp_maitresse.setValue(f("maitresse", 5))
         i = self.cb_scr.findData(s.value(CLE + "scr", "EPSG:2154"))
         self.cb_scr.setCurrentIndex(max(i, 0))
+        defauts = {"eclaircir": False, "mnt_ign": False, "sortie_nuage": True, "sortie_mnt": True, "sortie_courbes": True}
+        for cle, ck in self._cases().items():
+            ck.setChecked(str(s.value(CLE + cle, defauts[cle])).lower() == "true")
+        self.sp_pas.setValue(f("pas_eclaircissement", 1.0))
+        self.sp_pas.setEnabled(self.ck_eclaircir.isChecked())
         self.sp_largeur.valueChanged.connect(self._maj_largeurs)
 
     def showEvent(self, event):

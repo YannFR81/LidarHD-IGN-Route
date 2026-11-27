@@ -50,7 +50,7 @@ def test_mode_clics():
 def test_sorties_et_courbes():
     assert ok(sortie_nuage=False, sortie_mnt=False, sortie_courbes=False).erreurs() == ["Coche au moins une sortie."]
     assert ok(equidistance=5, maitresse=1).erreurs() == [
-        "L'équidistance des courbes maîtresses doit être ≥ celle des courbes."]
+        "L’équidistance des courbes maîtresses doit être ≥ celle des courbes."]
 
 
 def test_classes_obligatoires():
@@ -58,5 +58,5 @@ def test_classes_obligatoires():
 
 
 def test_resume_largeur_symetrique_ou_non():
-    assert "100 m de part et d'autre" in ok().resume()
+    assert "100 m de part et d’autre" in ok().resume()
     assert "50 m à gauche, 120 m à droite" in ok(largeur_gauche=50, largeur_droite=120).resume()

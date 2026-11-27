@@ -99,14 +99,14 @@ class Parametres:
         if not self.classes:
             e.append("Coche au moins une classe de points.")
         if self.eclaircir and self.pas_eclaircissement <= 0:
-            e.append("Le pas d'éclaircissement doit être positif.")
+            e.append("Le pas d’éclaircissement doit être positif.")
         if not (self.sortie_nuage or self.sortie_mnt or self.sortie_courbes):
             e.append("Coche au moins une sortie.")
         if self.sortie_courbes:
             if self.equidistance <= 0:
-                e.append("L'équidistance des courbes doit être positive.")
+                e.append("L’équidistance des courbes doit être positive.")
             elif self.maitresse < self.equidistance:
-                e.append("L'équidistance des courbes maîtresses doit être ≥ celle des courbes.")
+                e.append("L’équidistance des courbes maîtresses doit être ≥ celle des courbes.")
         if not self.dossier_sortie:
             e.append("Choisis le dossier de sortie.")
         if self.scr_sortie not in SCR:
@@ -129,7 +129,7 @@ class Parametres:
             "axe": "axe utilisateur",
         }.get(self.mode, self.mode)
         if self.largeur_gauche == self.largeur_droite:
-            larg = "%g m de part et d'autre" % self.largeur_gauche
+            larg = "%g m de part et d’autre" % self.largeur_gauche
         else:
             larg = "%g m à gauche, %g m à droite" % (self.largeur_gauche, self.largeur_droite)
         sorties = [s for s, ok in (("nuage LAZ", self.sortie_nuage), ("MNT %g m" % self.pas_mnt, self.sortie_mnt),
