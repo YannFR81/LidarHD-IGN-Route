@@ -1,5 +1,23 @@
 # Notes de suivi
 
+## 2026-11-27 (soir) — Claude — interface v0.1.0
+- **Fait :** squelette de l'extension `lidarhd_ign_route/` (QGIS 3.34 → 4.x, Qt5/Qt6) :
+  - `fenetre.py` : fenêtre à 3 onglets (Route / Corridor et points / Sources et sorties), listes département →
+    route → délimitation (route entière, communes, PR par section, deux clics sur la carte, couche axe),
+    largeur symétrique ou gauche/droite (5–1 000 m), classes, éclaircissement, sorties, SCR ; réglages mémorisés.
+  - `geoplateforme.py` (sans QGIS) : requêtes WFS paginées et mises en cache (routes, communes traversées, PR).
+  - `parametres.py` (sans QGIS) : validation et résumé des paramètres.
+  - « Lancer » valide les paramètres et affiche le résumé : **le moteur d'extraction n'est pas encore écrit**.
+- **Vérifié :** 20 tests `pytest` ; dans QGIS 3.44.16 LTR (hors écran) : 273 RD du Tarn, 4 sections et PR 0 à 36
+  de la RD84, 16 communes, paramètres valides ; reprojection L93 → CC44 correcte.
+- **Installation locale :** jonction `%APPDATA%\QGIS\QGIS3\profiles\default\python\plugins\lidarhd_ign_route`
+  → dossier du dépôt.
+- **Environnement :** OSGeo4W réinstallé proprement dans `D:\OSGeo4W` (qgis-ltr-full, pdal 2.10, python3-pdal
+  3.5.5) après une installation « tout compris » cassée (proj.db de PROJ 8.2 avec PROJ 9.8).
+- **En suspens :** ordre des communes le long de l'axe (demande la géométrie, sera fait par le moteur) ;
+  estimation surface / points avant lancement ; moteur d'extraction.
+- **À relire par Antigravity :** `fenetre.py`, `geoplateforme.py`, `parametres.py`.
+
 ## 2026-11-27 — Claude
 - **Fait :** création du dépôt ; cahier des charges v0 (`CAHIER_DES_CHARGES.md`) issu de la discussion avec YannFR81.
 - **Décidé :** extension QGIS avec une fenêtre ; délimitation route entière / communes / deux clics / axe

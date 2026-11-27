@@ -1,0 +1,508 @@
+"""Fenêtre principale de l'extension (construite en code, compatible QGIS 3 et 4)."""
+
+from qgis.core import QgsSettings
+from qgis.gui import QgsFileWidget, QgsMapLayerComboBox
+from qgis.PyQt.QtCore import Qt
+from qgis.PyQt.QtWidgets import (
+    QApplication, QCheckBox, QComboBox, QDialog, QDialogButtonBox, QDoubleSpinBox, QFormLayout, QGroupBox,
+    QHBoxLayout, QLabel, QMessageBox, QPushButton, QStackedWidget, QTabWidget, QVBoxLayout, QWidget,
+)
+
+from .compat import enum, fetch_qgis, filtre_couches_lignes
+from .departements import DEPARTEMENTS
+from .geoplateforme import ErreurGeoplateforme, Geoplateforme, libelle_pr
+from .outil_carte import OutilDeuxPoints
+from .parametres import CLASSES, CLASSES_DEFAUT, LARGEUR_MAX, LARGEUR_MIN, MODES, SCR, Parametres
+
+CLE = "lidarhd_ign_route/"
+
+
+def _spin(mini, maxi, valeur, pas=1.0, decimales=0, suffixe=" m"):
+    s = QDoubleSpinBox()
+    s.setRange(mini, maxi)
+    s.setDecimals(decimales)
+    s.setSingleStep(pas)
+    s.setValue(valeur)
+    s.setSuffix(suffixe)
+    return s
+
+
+class FenetreLidarRoute(QDialog):
+    def __init__(self, iface, parent=None):
+        super().__init__(parent or iface.mainWindow())
+        self.iface = iface
+        self.gp = Geoplateforme(fetch_qgis)
+        self.sections = {}          # section → liste de PR (route courante)
+        self.points_clics = []
+        self.scr_clics = ""
+        self.outil = None
+        self.outil_precedent = None
+        self.setWindowTitle("LiDAR HD IGN Route")
+        self.setMinimumWidth(520)
+
+        onglets = QTabWidget()
+        onglets.addTab(self._onglet_route(), "Route")
+        onglets.addTab(self._onglet_corridor(), "Corridor et points")
+        onglets.addTab(self._onglet_sorties(), "Sources et sorties")
+
+        self.message = QLabel()
+        self.message.setWordWrap(True)
+        boutons = QDialogButtonBox()
+        self.bouton_lancer = boutons.addButton("Lancer", enum(QDialogButtonBox, "ButtonRole", "AcceptRole"))
+        boutons.addButton(enum(QDialogButtonBox, "StandardButton", "Close"))
+        boutons.accepted.connect(self.lancer)
+        boutons.rejected.connect(self.reject)
+
+        lay = QVBoxLayout(self)
+        lay.addWidget(onglets)
+        lay.addWidget(self.message)
+        lay.addWidget(boutons)
+
+        self._restaurer()
+        self._maj_largeurs()
+        self._maj_sorties()
+
+    # ------------------------------------------------------------------ construction
+    def _onglet_route(self):
+        w = QWidget()
+        form = QFormLayout(w)
+
+        self.cb_dep = QComboBox()
+        self.cb_dep.setEditable(True)
+        for code, nom in DEPARTEMENTS:
+            self.cb_dep.addItem("%s — %s" % (code, nom), nom)
+        self.cb_dep.activated.connect(self.charger_routes)
+        self.cb_dep.lineEdit().editingFinished.connect(self.charger_routes)
+        form.addRow("Département", self.cb_dep)
+
+        ligne = QHBoxLayout()
+        self.cb_route = QComboBox()
+        self.cb_route.currentIndexChanged.connect(self._route_changee)
+        bt = QPushButton("↻")
+        bt.setToolTip("Recharger la liste des routes depuis la Géoplateforme")
+        bt.setFixedWidth(32)
+        bt.clicked.connect(lambda: self.charger_routes(forcer=True))
+        ligne.addWidget(self.cb_route, 1)
+        ligne.addWidget(bt)
+        form.addRow("Route", ligne)
+
+        self.cb_mode = QComboBox()
+        for cle, texte in MODES.items():
+            self.cb_mode.addItem(texte, cle)
+        self.cb_mode.currentIndexChanged.connect(self._mode_change)
+        form.addRow("Délimitation", self.cb_mode)
+
+        self.pile = QStackedWidget()
+        self.pages = {}
+        for cle in MODES:
+            page = getattr(self, "_page_" + cle)()
+            self.pages[cle] = self.pile.addWidget(page)
+        form.addRow(self.pile)
+        return w
+
+    def _page_entiere(self):
+        lab = QLabel("Toute la route dans le département choisi.")
+        lab.setWordWrap(True)
+        return lab
+
+    def _page_communes(self):
+        w = QWidget()
+        f = QFormLayout(w)
+        f.setContentsMargins(0, 0, 0, 0)
+        self.cb_com_debut = QComboBox()
+        self.cb_com_fin = QComboBox()
+        f.addRow("Commune de début", self.cb_com_debut)
+        f.addRow("Commune de fin", self.cb_com_fin)
+        note = QLabel("Communes touchées par la route (ordre alphabétique) ; l’axe est coupé à leurs limites.")
+        note.setWordWrap(True)
+        f.addRow(note)
+        return w
+
+    def _page_pr(self):
+        w = QWidget()
+        f = QFormLayout(w)
+        f.setContentsMargins(0, 0, 0, 0)
+        self.cb_sec_debut, self.cb_pr_debut, self.sp_abs_debut = self._ligne_pr(f, "Début")
+        self.cb_sec_fin, self.cb_pr_fin, self.sp_abs_fin = self._ligne_pr(f, "Fin")
+        note = QLabel("PR de la BD TOPO fournis par le Département. Un PR se désigne avec sa section : "
+                      "la numérotation repart à chaque section.")
+        note.setWordWrap(True)
+        f.addRow(note)
+        return w
+
+    def _ligne_pr(self, form, titre):
+        sec = QComboBox()
+        pr = QComboBox()
+        absc = _spin(0, 100000, 0, 10, 0, " m")
+        absc.setPrefix("+ ")
+        sec.currentIndexChanged.connect(lambda _i, s=sec, p=pr: self._remplir_pr(s, p))
+        ligne = QHBoxLayout()
+        ligne.addWidget(pr, 1)
+        ligne.addWidget(absc)
+        form.addRow("%s : section" % titre, sec)
+        form.addRow("%s : PR" % titre, ligne)
+        return sec, pr, absc
+
+    def _page_clics(self):
+        w = QWidget()
+        v = QVBoxLayout(w)
+        v.setContentsMargins(0, 0, 0, 0)
+        bt = QPushButton("Cliquer le début puis la fin sur la carte…")
+        bt.clicked.connect(self._demarrer_clics)
+        self.lab_clics = QLabel("Aucun point.")
+        self.lab_clics.setWordWrap(True)
+        v.addWidget(bt)
+        v.addWidget(self.lab_clics)
+        return w
+
+    def _page_axe(self):
+        w = QWidget()
+        f = QFormLayout(w)
+        f.setContentsMargins(0, 0, 0, 0)
+        self.cb_couche = QgsMapLayerComboBox()
+        self.cb_couche.setFilters(filtre_couches_lignes())
+        self.cb_couche.setAllowEmptyLayer(True)
+        f.addRow("Couche de l’axe", self.cb_couche)
+        note = QLabel("Polyligne exportée de COVADIS (DXF, SHP, GPKG) ou toute couche ligne du projet ; "
+                      "si des entités sont sélectionnées, seules celles-ci sont utilisées.")
+        note.setWordWrap(True)
+        f.addRow(note)
+        return w
+
+    def _onglet_corridor(self):
+        w = QWidget()
+        v = QVBoxLayout(w)
+
+        g = QGroupBox("Corridor")
+        f = QFormLayout(g)
+        self.sp_largeur = _spin(LARGEUR_MIN, LARGEUR_MAX, 100)
+        self.sp_largeur.setToolTip("Largeur de part et d’autre de l’axe")
+        self.ck_asym = QCheckBox("Largeurs différentes à gauche et à droite")
+        self.sp_gauche = _spin(LARGEUR_MIN, LARGEUR_MAX, 100)
+        self.sp_droite = _spin(LARGEUR_MIN, LARGEUR_MAX, 100)
+        self.ck_asym.toggled.connect(self._maj_largeurs)
+        self.sp_marge = _spin(0, 1000, 50)
+        f.addRow("Largeur de part et d’autre", self.sp_largeur)
+        f.addRow(self.ck_asym)
+        f.addRow("À gauche (sens de l’axe)", self.sp_gauche)
+        f.addRow("À droite (sens de l’axe)", self.sp_droite)
+        f.addRow("Marge aux extrémités", self.sp_marge)
+        self.lab_estimation = QLabel("Surface et nombre de points : estimés au lancement (moteur à venir).")
+        self.lab_estimation.setWordWrap(True)
+        f.addRow(self.lab_estimation)
+        v.addWidget(g)
+
+        g = QGroupBox("Points à garder")
+        f = QFormLayout(g)
+        self.ck_classes = {}
+        for num, nom in CLASSES.items():
+            ck = QCheckBox("%d — %s" % (num, nom))
+            ck.setChecked(num in CLASSES_DEFAUT)
+            self.ck_classes[num] = ck
+            f.addRow(ck)
+        ligne = QHBoxLayout()
+        self.ck_eclaircir = QCheckBox("Éclaircir : un point (le plus bas) par maille de")
+        self.sp_pas = _spin(0.1, 50, 1.0, 0.1, 1)
+        self.ck_eclaircir.toggled.connect(self.sp_pas.setEnabled)
+        self.sp_pas.setEnabled(False)
+        ligne.addWidget(self.ck_eclaircir)
+        ligne.addWidget(self.sp_pas)
+        ligne.addStretch()
+        f.addRow(ligne)
+        v.addWidget(g)
+        v.addStretch()
+        return w
+
+    def _onglet_sorties(self):
+        w = QWidget()
+        v = QVBoxLayout(w)
+
+        g = QGroupBox("Sources")
+        f = QFormLayout(g)
+        self.fw_dalles = QgsFileWidget()
+        self.fw_dalles.setStorageMode(enum(QgsFileWidget, "StorageMode", "GetDirectory"))
+        self.fw_dalles.setToolTip("Dossier de dalles .copc.laz déjà téléchargées (facultatif) : lues en priorité")
+        self.ck_mnt_ign = QCheckBox("Utiliser le MNT LiDAR HD de l’IGN au lieu de trianguler le nuage")
+        f.addRow("Dalles locales", self.fw_dalles)
+        f.addRow(self.ck_mnt_ign)
+        v.addWidget(g)
+
+        g = QGroupBox("Sorties")
+        f = QFormLayout(g)
+        self.fw_sortie = QgsFileWidget()
+        self.fw_sortie.setStorageMode(enum(QgsFileWidget, "StorageMode", "GetDirectory"))
+        f.addRow("Dossier de sortie", self.fw_sortie)
+
+        self.ck_nuage = QCheckBox("Nuage de points (LAZ)")
+        f.addRow(self.ck_nuage)
+        ligne = QHBoxLayout()
+        self.ck_mnt = QCheckBox("MNT (GeoTIFF), pas de")
+        self.cb_pas_mnt = QComboBox()
+        for p in (0.5, 1.0, 2.0):
+            self.cb_pas_mnt.addItem(("%g m" % p).replace(".", ","), p)
+        ligne.addWidget(self.ck_mnt)
+        ligne.addWidget(self.cb_pas_mnt)
+        ligne.addStretch()
+        f.addRow(ligne)
+        ligne = QHBoxLayout()
+        self.ck_courbes = QCheckBox("Courbes de niveau tous les")
+        self.sp_equi = _spin(0.1, 100, 1.0, 0.5, 1)
+        self.sp_maitresse = _spin(0.1, 500, 5.0, 1, 1)
+        ligne.addWidget(self.ck_courbes)
+        ligne.addWidget(self.sp_equi)
+        ligne.addWidget(QLabel("maîtresses"))
+        ligne.addWidget(self.sp_maitresse)
+        ligne.addStretch()
+        f.addRow(ligne)
+        for ck in (self.ck_nuage, self.ck_mnt, self.ck_courbes):
+            ck.setChecked(True)
+            ck.toggled.connect(self._maj_sorties)
+
+        self.cb_scr = QComboBox()
+        for code, nom in SCR.items():
+            self.cb_scr.addItem("%s (%s)" % (nom, code), code)
+        f.addRow("Système de coordonnées", self.cb_scr)
+        note = QLabel("Altitudes NGF-IGN69, celles des dalles. Axe, corridor et rapport sont toujours produits.")
+        note.setWordWrap(True)
+        f.addRow(note)
+        v.addWidget(g)
+        v.addStretch()
+        return w
+
+    # ------------------------------------------------------------------ comportements
+    def _maj_largeurs(self):
+        asym = self.ck_asym.isChecked()
+        self.sp_largeur.setEnabled(not asym)
+        self.sp_gauche.setEnabled(asym)
+        self.sp_droite.setEnabled(asym)
+        if not asym:
+            self.sp_gauche.setValue(self.sp_largeur.value())
+            self.sp_droite.setValue(self.sp_largeur.value())
+
+    def _maj_sorties(self):
+        self.cb_pas_mnt.setEnabled(self.ck_mnt.isChecked())
+        self.sp_equi.setEnabled(self.ck_courbes.isChecked())
+        self.sp_maitresse.setEnabled(self.ck_courbes.isChecked())
+
+    def _info(self, texte, erreur=False):
+        self.message.setStyleSheet("color: #b00020;" if erreur else "")
+        self.message.setText(texte)
+
+    def _attente(self, fn, *args):
+        """Appel réseau avec curseur d'attente ; renvoie None et affiche l'erreur en cas d'échec."""
+        QApplication.setOverrideCursor(enum(Qt, "CursorShape", "WaitCursor"))
+        try:
+            return fn(*args)
+        except ErreurGeoplateforme as e:
+            self._info(str(e), erreur=True)
+            return None
+        finally:
+            QApplication.restoreOverrideCursor()
+
+    def gestionnaire(self):
+        i = self.cb_dep.currentIndex()
+        texte = self.cb_dep.currentText().strip()
+        if i >= 0 and self.cb_dep.itemText(i) == texte:
+            return self.cb_dep.itemData(i)
+        return texte.split("—")[-1].strip()   # saisie libre
+
+    def charger_routes(self, *_args, forcer=False):
+        gest = self.gestionnaire()
+        if not gest:
+            return
+        if forcer:
+            self.gp._cache.clear()
+        precedente = self.cb_route.currentText() or QgsSettings().value(CLE + "route", "")
+        routes = self._attente(self.gp.routes, gest)
+        self.cb_route.blockSignals(True)
+        self.cb_route.clear()
+        for r in routes or []:
+            self.cb_route.addItem(r["numero"], r["cleabs"])
+        i = self.cb_route.findText(precedente)
+        self.cb_route.setCurrentIndex(i if i >= 0 else 0)
+        self.cb_route.blockSignals(False)
+        if routes is not None:
+            self._info("%d routes départementales pour %s." % (len(routes), gest) if routes
+                       else "Aucune route départementale trouvée pour « %s »." % gest, erreur=not routes)
+        self._route_changee()
+
+    def _route_changee(self, *_args):
+        self.sections = {}
+        for cb in (self.cb_com_debut, self.cb_com_fin, self.cb_sec_debut, self.cb_sec_fin,
+                   self.cb_pr_debut, self.cb_pr_fin):
+            cb.clear()
+        self._charger_selon_mode()
+
+    def _mode_change(self, *_args):
+        self.pile.setCurrentIndex(self.pages[self.cb_mode.currentData()])
+        self._charger_selon_mode()
+
+    def _charger_selon_mode(self):
+        route, gest, mode = self.cb_route.currentText(), self.gestionnaire(), self.cb_mode.currentData()
+        if not route:
+            return
+        if mode == "communes" and self.cb_com_debut.count() == 0:
+            communes = self._attente(self.gp.communes_traversees, route, gest) or []
+            for cb in (self.cb_com_debut, self.cb_com_fin):
+                for code, nom in communes:
+                    cb.addItem("%s (%s)" % (nom, code), code)
+            if communes:
+                self.cb_com_fin.setCurrentIndex(len(communes) - 1)
+        if mode == "pr" and self.cb_sec_debut.count() == 0:
+            self.sections = self._attente(self.gp.sections_pr, route, gest) or {}
+            for cb in (self.cb_sec_debut, self.cb_sec_fin):
+                cb.blockSignals(True)
+                cb.addItems(list(self.sections))
+                cb.blockSignals(False)
+            if self.sections:
+                self.cb_sec_fin.setCurrentIndex(len(self.sections) - 1)
+                self._remplir_pr(self.cb_sec_debut, self.cb_pr_debut)
+                self._remplir_pr(self.cb_sec_fin, self.cb_pr_fin, dernier=True)
+            elif route:
+                self._info("Pas de PR dans la BD TOPO pour %s (%s)." % (route, gest), erreur=True)
+
+    def _remplir_pr(self, cb_sec, cb_pr, dernier=False):
+        cb_pr.clear()
+        for pr in self.sections.get(cb_sec.currentText(), []):
+            if pr["type"] in ("DS", "FS"):
+                continue
+            cb_pr.addItem(libelle_pr(pr), pr["libelle"])
+        if dernier and cb_pr.count():
+            cb_pr.setCurrentIndex(cb_pr.count() - 1)
+
+    def _demarrer_clics(self):
+        canvas = self.iface.mapCanvas()
+        self.outil = OutilDeuxPoints(canvas)
+        self.outil.termine.connect(self._clics_termines)
+        self.outil.annule.connect(self._clics_annules)
+        self.outil_precedent = canvas.mapTool()
+        canvas.setMapTool(self.outil)
+        self.iface.messageBar().pushInfo("LiDAR HD IGN Route", "Clique le début puis la fin du tronçon (Échap pour annuler).")
+        self.hide()
+
+    def _fin_clics(self):
+        canvas = self.iface.mapCanvas()
+        if self.outil_precedent is not None:
+            canvas.setMapTool(self.outil_precedent)
+        else:
+            canvas.unsetMapTool(self.outil)
+        self.show()
+        self.raise_()
+
+    def _clics_termines(self, points):
+        self.points_clics = [(p.x(), p.y()) for p in points]
+        self.scr_clics = self.iface.mapCanvas().mapSettings().destinationCrs().authid()
+        self.lab_clics.setText("Début : %.1f ; %.1f\nFin : %.1f ; %.1f\n(%s)" % (
+            self.points_clics[0] + self.points_clics[1] + (self.scr_clics,)))
+        self._fin_clics()
+
+    def _clics_annules(self):
+        if self.outil:
+            self.outil.nettoyer()
+        self._fin_clics()
+
+    # ------------------------------------------------------------------ paramètres
+    def lire_parametres(self):
+        asym = self.ck_asym.isChecked()
+        couche = self.cb_couche.currentLayer()
+        return Parametres(
+            gestionnaire=self.gestionnaire(),
+            route=self.cb_route.currentText(),
+            mode=self.cb_mode.currentData(),
+            commune_debut=self.cb_com_debut.currentData() or "",
+            commune_fin=self.cb_com_fin.currentData() or "",
+            section_debut=self.cb_sec_debut.currentText(),
+            pr_debut=self.cb_pr_debut.currentData() or "",
+            abscisse_debut=self.sp_abs_debut.value(),
+            section_fin=self.cb_sec_fin.currentText(),
+            pr_fin=self.cb_pr_fin.currentData() or "",
+            abscisse_fin=self.sp_abs_fin.value(),
+            points_clics=list(self.points_clics),
+            scr_clics=self.scr_clics,
+            couche_axe=couche.id() if couche else "",
+            largeur_gauche=self.sp_gauche.value() if asym else self.sp_largeur.value(),
+            largeur_droite=self.sp_droite.value() if asym else self.sp_largeur.value(),
+            marge_extremites=self.sp_marge.value(),
+            classes=tuple(n for n, ck in self.ck_classes.items() if ck.isChecked()),
+            eclaircir=self.ck_eclaircir.isChecked(),
+            pas_eclaircissement=self.sp_pas.value(),
+            dossier_dalles=self.fw_dalles.filePath(),
+            mnt_ign=self.ck_mnt_ign.isChecked(),
+            dossier_sortie=self.fw_sortie.filePath(),
+            sortie_nuage=self.ck_nuage.isChecked(),
+            sortie_mnt=self.ck_mnt.isChecked(),
+            pas_mnt=self.cb_pas_mnt.currentData(),
+            sortie_courbes=self.ck_courbes.isChecked(),
+            equidistance=self.sp_equi.value(),
+            maitresse=self.sp_maitresse.value(),
+            scr_sortie=self.cb_scr.currentData(),
+        )
+
+    def lancer(self):
+        p = self.lire_parametres()
+        erreurs = p.erreurs()
+        if erreurs:
+            self._info("\n".join("• " + e for e in erreurs), erreur=True)
+            return
+        self._sauver()
+        self._info("")
+        QMessageBox.information(
+            self, "LiDAR HD IGN Route",
+            "Paramètres valides :\n\n%s\n\nLe moteur d’extraction (corridor, lecture des dalles, MNT, courbes) "
+            "arrive dans la prochaine version." % p.resume())
+
+    # ------------------------------------------------------------------ réglages mémorisés
+    def _sauver(self):
+        s = QgsSettings()
+        s.setValue(CLE + "gestionnaire", self.gestionnaire())
+        s.setValue(CLE + "route", self.cb_route.currentText())
+        s.setValue(CLE + "mode", self.cb_mode.currentData())
+        s.setValue(CLE + "largeur", self.sp_largeur.value())
+        s.setValue(CLE + "asymetrique", self.ck_asym.isChecked())
+        s.setValue(CLE + "largeur_gauche", self.sp_gauche.value())
+        s.setValue(CLE + "largeur_droite", self.sp_droite.value())
+        s.setValue(CLE + "marge", self.sp_marge.value())
+        s.setValue(CLE + "classes", ",".join(str(n) for n, ck in self.ck_classes.items() if ck.isChecked()))
+        s.setValue(CLE + "dossier_dalles", self.fw_dalles.filePath())
+        s.setValue(CLE + "dossier_sortie", self.fw_sortie.filePath())
+        s.setValue(CLE + "pas_mnt", self.cb_pas_mnt.currentData())
+        s.setValue(CLE + "equidistance", self.sp_equi.value())
+        s.setValue(CLE + "maitresse", self.sp_maitresse.value())
+        s.setValue(CLE + "scr", self.cb_scr.currentData())
+
+    def _restaurer(self):
+        s = QgsSettings()
+        gest = s.value(CLE + "gestionnaire", "Tarn")
+        i = self.cb_dep.findData(gest)
+        if i >= 0:
+            self.cb_dep.setCurrentIndex(i)
+        else:
+            self.cb_dep.setEditText(gest)
+        i = self.cb_mode.findData(s.value(CLE + "mode", "entiere"))
+        self.cb_mode.setCurrentIndex(max(i, 0))
+        self.pile.setCurrentIndex(self.pages[self.cb_mode.currentData()])
+        f = lambda cle, defaut: float(s.value(CLE + cle, defaut))
+        self.sp_largeur.setValue(f("largeur", 100))
+        self.ck_asym.setChecked(str(s.value(CLE + "asymetrique", "false")).lower() == "true")
+        self.sp_gauche.setValue(f("largeur_gauche", 100))
+        self.sp_droite.setValue(f("largeur_droite", 100))
+        self.sp_marge.setValue(f("marge", 50))
+        classes = s.value(CLE + "classes", "")
+        if classes:
+            choisies = {int(c) for c in str(classes).split(",") if c.strip().isdigit()}
+            for n, ck in self.ck_classes.items():
+                ck.setChecked(n in choisies)
+        self.fw_dalles.setFilePath(s.value(CLE + "dossier_dalles", ""))
+        self.fw_sortie.setFilePath(s.value(CLE + "dossier_sortie", ""))
+        i = self.cb_pas_mnt.findData(f("pas_mnt", 0.5))
+        self.cb_pas_mnt.setCurrentIndex(max(i, 0))
+        self.sp_equi.setValue(f("equidistance", 1))
+        self.sp_maitresse.setValue(f("maitresse", 5))
+        i = self.cb_scr.findData(s.value(CLE + "scr", "EPSG:2154"))
+        self.cb_scr.setCurrentIndex(max(i, 0))
+        self.sp_largeur.valueChanged.connect(self._maj_largeurs)
+
+    def showEvent(self, event):
+        super().showEvent(event)
+        if self.cb_route.count() == 0:
+            self.charger_routes()
