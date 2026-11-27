@@ -639,7 +639,7 @@ class FenetreLidarRoute(QDialog):
             self.cb_dep.setCurrentIndex(i)
         else:
             self.cb_dep.setEditText(gest)
-        i = self.cb_fond.findData(s.value(CLE + "fond", "plan"))
+        i = self.cb_fond.findData(s.value(CLE + "fond", "osm"))
         self.cb_fond.setCurrentIndex(max(i, 0))
         i = self.cb_mode.findData(s.value(CLE + "mode", "entiere"))
         self.cb_mode.setCurrentIndex(max(i, 0))
