@@ -75,7 +75,12 @@ placer un corridor, pas un axe de projet.
 
 ## 3. Corridor
 
-- Largeur à gauche et à droite (défaut **100 m / 100 m**).
+- **Largeur paramétrable** dans la fenêtre, de part et d'autre de l'axe (défaut **100 m**) :
+  - un seul champ par défaut (même largeur des deux côtés) ;
+  - case « largeurs différentes à gauche et à droite » qui ouvre deux champs (gauche / droite, dans le sens de
+    l'axe) ;
+  - plage admise 5 à 1 000 m, au mètre près ; la dernière valeur utilisée est mémorisée ;
+  - la fenêtre affiche la surface du corridor et une estimation du nombre de points de sol avant de lancer.
 - Marge aux extrémités (défaut 50 m).
 - Option : inclure les branches de carrefour sur N m (défaut : non).
 - Le corridor est un polygone qui suit l'axe (tampon), pas une boîte englobante.
