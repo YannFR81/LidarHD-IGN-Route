@@ -180,6 +180,7 @@ class FenetreLidarRoute(QDialog):
         self.lab_clics.setWordWrap(True)
         v.addWidget(bt)
         v.addWidget(self.lab_clics)
+        v.addStretch()   # contenu en haut de la page
         return w
 
     def _page_axe(self):
@@ -543,9 +544,12 @@ class FenetreLidarRoute(QDialog):
         s = r["stats"]
         nom = os.path.basename(r["dossier"])
         ajouter_au_projet(r, nom)
-        resume = "Terminé en %.0f s : axe %.0f m, corridor %.1f ha" % (s["duree"], s["longueur_axe"], s["surface_corridor"] / 1e4)
+        resume = "Terminé en %.0f s : axe %s m, corridor %s ha" % (
+            s["duree"], "{:,.0f}".format(s["longueur_axe"]).replace(",", " "),
+            ("%.1f" % (s["surface_corridor"] / 1e4)).replace(".", ","))
         if s.get("points"):
-            resume += ", %s points (%.1f/m²)" % ("{:,}".format(s["points"]).replace(",", " "), s["densite"])
+            resume += ", %s points (%s/m²)" % ("{:,}".format(s["points"]).replace(",", " "),
+                                               ("%.1f" % s["densite"]).replace(".", ","))
         self.lab_estimation.setText(resume + ".")
         alertes = ("\nPoints d’attention :\n• " + "\n• ".join(r["alertes"])) if r["alertes"] else ""
         self._info("%s.\nRésultats : %s%s" % (resume, r["dossier"], alertes), erreur=False)
