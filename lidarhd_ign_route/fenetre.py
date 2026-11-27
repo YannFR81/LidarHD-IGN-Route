@@ -114,6 +114,7 @@ class FenetreLidarRoute(QDialog):
     def _page_entiere(self):
         lab = QLabel("Toute la route dans le département choisi.")
         lab.setWordWrap(True)
+        lab.setAlignment(enum(Qt, "AlignmentFlag", "AlignTop") | enum(Qt, "AlignmentFlag", "AlignLeft"))
         return lab
 
     def _page_communes(self):
