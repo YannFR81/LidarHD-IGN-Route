@@ -66,6 +66,8 @@ def construire(dalles_wfs, dossier, nom="Dalles LiDAR HD"):
     fmt.setSize(8)
     fmt.setColor(QColor(40, 40, 40))
     etiquette.setFormat(fmt)
+    etiquette.scaleVisibility = True      # étiquettes seulement quand on est assez près (lisibles)
+    etiquette.minimumScale = 60000
     couche.setLabeling(QgsVectorLayerSimpleLabeling(etiquette))
     couche.setLabelsEnabled(True)
     return couche, sum(1 for f in entites if f["statut"] == LOCALE), sum(1 for f in entites if f["statut"] == A_TELECHARGER)
