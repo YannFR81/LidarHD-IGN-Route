@@ -128,9 +128,10 @@ class FenetreLidarRoute(QDialog):
         ligne.addWidget(bt_fond)
         ligne.addWidget(bt_zoom)
         form.addRow("Fond de carte", ligne)
-        bt_dalles = QPushButton("Afficher les dalles de la zone visible (vert : disponibles, rouge : à télécharger)")
-        bt_dalles.setToolTip("Grille des dalles LiDAR HD de 1 km sur la partie de carte affichée, "
-                             "comparée au dossier des dalles locales (onglet Sources et sorties)")
+        bt_dalles = QPushButton("Dalles de la route (vert : disponibles, rouge : à télécharger)")
+        bt_dalles.setToolTip("Dalles LiDAR HD de 1 km qui recoupent le corridor sur toute la route choisie "
+                             "(largeur de l’onglet Corridor), comparées au dossier des dalles locales ; "
+                             "les liens des dalles à télécharger sont écrits dans le dossier de sortie.")
         bt_dalles.clicked.connect(self._afficher_dalles)
         form.addRow("", bt_dalles)
 
@@ -466,24 +467,46 @@ class FenetreLidarRoute(QDialog):
         self._info("Carte cadrée sur la %s (%s), tracé en rouge." % (route, gest))
 
     def _afficher_dalles(self):
-        """Grille des dalles sur l'emprise visible de la carte."""
+        """Dalles qui recoupent le corridor de toute la route choisie (même hors de l'écran)."""
         from . import couche_dalles
-        canvas = self.iface.mapCanvas()
-        tr = QgsCoordinateTransform(canvas.mapSettings().destinationCrs(),
-                                    QgsCoordinateReferenceSystem("EPSG:2154"), QgsProject.instance())
-        e = tr.transformBoundingBox(canvas.extent())
-        surface_km2 = e.width() * e.height() / 1e6
-        if surface_km2 > 4000:
-            self._info("Zone affichée trop grande (%.0f km²) : rapproche-toi (4 000 km² au plus, soit environ "
-                       "60 × 60 km)." % surface_km2, erreur=True)
+        from .dalles import ecrire_liens, emprise_dalle
+        from .moteur import _coords, corridor
+        route, gest = self.route_choisie(), self.gestionnaire()
+        if not route:
+            self._info("Choisis d’abord une route.", erreur=True)
             return
-        dalles = self._attente(self.gp.dalles, (e.xMinimum(), e.yMinimum(), e.xMaximum(), e.yMaximum()))
-        if dalles is None:
+        tron = self._attente(self.gp.troncons, route, gest)
+        if not tron:
             return
-        couche, nb_ok, nb_manque = couche_dalles.construire(dalles, self.fw_dalles.filePath())
+        lignes = [l for t in tron for l in _coords(t["geom"])]
+        largeur = max(self.sp_gauche.value(), self.sp_droite.value()) if self.ck_asym.isChecked() else self.sp_largeur.value()
+        QApplication.setOverrideCursor(enum(Qt, "CursorShape", "WaitCursor"))
+        try:
+            poly = corridor(lignes, largeur, largeur)
+            bb = poly.boundingBox()
+            candidates = self.gp.dalles((bb.xMinimum(), bb.yMinimum(), bb.xMaximum(), bb.yMaximum()))
+            dalles = [d for d in candidates
+                      if poly.intersects(QgsRectangle(*emprise_dalle(d["coordonnees_nw"])))]
+        except ErreurGeoplateforme as e:
+            self._info(str(e), erreur=True)
+            return
+        finally:
+            QApplication.restoreOverrideCursor()
+        nom = "Dalles LiDAR HD — %s (%s), corridor %g m" % (route, gest, largeur)
+        couche, nb_ok, nb_manque = couche_dalles.construire(dalles, self.fw_dalles.filePath(), nom)
         couche_dalles.afficher(couche)
-        self._info("%d dalle(s) disponible(s) dans le dossier, %d à télécharger dans la zone affichée "
-                   "(liens dans la table attributaire de la couche « Dalles LiDAR HD »)." % (nb_ok, nb_manque))
+        self._afficher_trace(route, gest, tron)
+        texte = "%s : %d dalle(s) disponible(s) dans le dossier, %d à télécharger." % (route, nb_ok, nb_manque)
+        sortie = self.fw_sortie.filePath()
+        if nb_manque and sortie:
+            os.makedirs(sortie, exist_ok=True)
+            presentes = {f["dalle"] for f in couche.getFeatures() if f["statut"] == couche_dalles.LOCALE}
+            chemin = os.path.join(sortie, "liens_dalles_%s_%s.txt" % (route, gest.replace(" ", "_")))
+            ecrire_liens([d for d in dalles if d["coordonnees_nw"] not in presentes], chemin)
+            texte += "\nLiens des dalles à télécharger : %s" % chemin
+        elif nb_manque:
+            texte += "\nChoisis un dossier de sortie (onglet Sources et sorties) pour y écrire leurs liens."
+        self._info(texte)
 
     def _afficher_trace(self, route, gest, tron):
         """Couche temporaire du tracé BD TOPO (rouge, au-dessus), remplacée à chaque zoom."""
