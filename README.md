@@ -1,0 +1,87 @@
+# LiDAR HD IGN Route
+
+Extension QGIS pour extraire le **nuage de points du sol** issu des dalles LiDAR HD de l’IGN dans un corridor autour d’une route départementale, puis produire un **MNT** et des **courbes de niveau** directement exploitables en conception routière (QGIS, CivilCraft, COVADIS / AutoCAD).
+
+Auteur : **YannFR81**
+
+---
+
+## 1. Prérequis et installation
+
+### Environnement QGIS / OSGeo4W
+- **QGIS ≥ 3.34 LTR** (compatible QGIS 4.x / Qt6).
+- Sous Windows, utiliser une installation **OSGeo4W** propre incluant :
+  - `qgis-ltr-full` (avec GDAL / OGR)
+  - `pdal` (≥ 2.5 / 2.10) et `python3-pdal`
+  - `pdal_wrench` (utilisé pour la triangulation TIN du MNT)
+
+### Installer l’extension
+- **Depuis un fichier ZIP** : dans QGIS, menu *Extensions → Installer/Gérer les extensions → Installer depuis un ZIP*, puis sélectionner l’archive de l’extension.
+- **En développement (jonction Windows)** : lier le dossier `lidarhd_ign_route` dans `%APPDATA%\QGIS\QGIS3\profiles\default\python\plugins\lidarhd_ign_route`.
+
+---
+
+## 2. Utilisation pas à pas
+
+Ouvrir l’extension depuis le menu ou la barre d’outils (**LiDAR HD IGN Route**).
+
+### Onglet « Route »
+1. **Département** : choisir le gestionnaire (ex. *81 — Tarn*).
+2. **Route** : sélectionner la route départementale dans la liste chargée depuis la BD TOPO (taper un numéro pour filtrer, bouton `↻` pour rafraîchir).
+3. **Fond de carte et repérage** :
+   - **Ajouter** : ajoute OpenStreetMap ou les photographies aériennes IGN sous les couches du projet.
+   - **Zoomer sur la route** : cadre la carte sur la route et affiche son tracé BD TOPO en rouge.
+   - **Dalles de la route** : affiche la grille de 1 km × 1 km des dalles LiDAR HD couvrant le corridor sur toute la route (vert = présente dans le dossier local, rouge = à télécharger) et écrit les URLs des dalles manquantes dans le dossier de sortie.
+4. **Délimitation** :
+   - **Route entière** : toute la route dans le département.
+   - **Entre deux communes** : axe découpé entre deux communes traversées.
+   - **Entre deux PR** : choix par section de repérage + PR de début/fin + abscisse (`+ ... m`).
+   - **Entre deux points cliqués sur la carte** : cliquer le début et la fin directement sur le canevas QGIS (`Échap` pour annuler).
+   - **Mon axe (couche ligne)** : utiliser une couche ligne du projet (export COVADIS DXF/SHP/GPKG ou sélection courante).
+
+### Onglet « Corridor et points »
+- **Largeur du corridor** : de `5` à `1 000 m` de part et d’autre de l’axe (`100 m` par défaut), symétrique ou avec largeurs gauche / droite distinctes (dans le sens de l’axe).
+- **Marge aux extrémités** : prolongation aux bouts du tronçon (`50 m` par défaut).
+- **Points à garder** : classes **2 (Sol)** et **66 (Points virtuels sous les ponts)** cochées par défaut ; classes 9 (Eau), 17 (Tablier de pont) et 6 (Bâti) en option.
+- **Découpage CivilCraft / éclaircissement** : possibilité de découper le nuage complet en fichiers d’au plus `N` points (ex. `500 000` points pour CivilCraft) ou d’éclaircir par maille (point le plus bas).
+
+### Onglet « Sources et sorties »
+- **Dalles locales** : dossier contenant les dalles `.copc.laz` déjà téléchargées (sous-dossiers parcourus). *L’extension ne télécharge pas les dalles automatiquement* : si des dalles manquent, elle génère un fichier `liens_dalles_manquantes.txt` (une URL par ligne, format `cartes.gouv.fr`) et s’arrête proprement.
+- **Option MNT IGN** : découper les dalles MNT `0,5 m` déjà calculées par l’IGN au lieu de trianguler le nuage.
+- **Dossier de sortie** et formats cochables (nuage LAZ, MNT GeoTIFF, courbes de niveau), en **Lambert 93 (`EPSG:2154`)** ou **CC44 (`EPSG:3944`)**.
+
+Cliquer sur **Lancer** : le calcul s’exécute en tâche de fond (annulable) et ajoute automatiquement les couches produites au projet QGIS.
+
+---
+
+## 3. Fichiers produits
+
+Chaque extraction crée un sous-dossier horodaté (ex. `D84_PR81-D84-U-4_23+0_a_81-D84-U-4_25+0_20261128-0020`) contenant :
+
+| Fichier | Contenu |
+|---|---|
+| `nuage_sol.laz` | Nuage de points extrait (format LAZ 1.4), et dossier `nuage_decoupe_*` si découpage activé |
+| `mnt_<pas>m.tif` | MNT GeoTIFF découpé exactement sur le corridor |
+| `courbes.gpkg` | Courbes de niveau 3D avec attribut `altitude` et indicateur `maitresse` |
+| `courbes.dxf` | Courbes de niveau 3D réparties sur les calques `COURBES` et `COURBES_MAITRESSES` |
+| `axe.gpkg` / `corridor.gpkg` | Axe retenu et polygone du corridor |
+| `axe.dxf` | Export DAO sur les calques `AXE`, `POINTS_EXTRACTION` (points + libellés) et `CORRIDOR` |
+| `rapport.html` | Compte-rendu détaillé (statistiques, dalles, dates de vol, points d’attention) |
+
+*(Un bouton dédié permet également d’exporter uniquement `axe.dxf` sans lancer l’extraction LiDAR.)*
+
+---
+
+## 4. Limites et mises en garde
+
+- **Classement automatique IGN (`IGN_AUTO_*`)** : certaines dalles n’ont pas fait l’objet d’un contrôle manuel ; vérifier les profils avant usage en conception détaillée.
+- **MNT interpolé** : le MNT reste une grille régulière qui adoucit les ruptures de pente nettes (bordures, fossés, fils d’eau) ; prévoir des lignes de rupture si nécessaire.
+- **Altitudes** : altitudes **NGF-IGN69** issues des dalles, sans conversion altimétrique.
+- **Précision de l’axe BD TOPO** : métrique (suffisante pour placer un corridor, pas un axe de projet).
+
+---
+
+## 5. Données et licence
+
+- Données géographiques IGN (**LiDAR HD**, **BD TOPO**, **ADMIN EXPRESS**) diffusées sous **Licence Ouverte Etalab 2.0**.
+- Mention à conserver sur les sorties : **IGN – LiDAR HD**.
