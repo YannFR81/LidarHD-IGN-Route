@@ -80,6 +80,16 @@ def lancer(cmd, tache=None):
     return out
 
 
+def dossier_unique(base):
+    """Crée et renvoie « base », ou « base_2 », « base_3 »… s'il existe déjà (deux extractions dans la même minute)."""
+    chemin, n = base, 1
+    while os.path.exists(chemin):
+        n += 1
+        chemin = "%s_%d" % (base, n)
+    os.makedirs(chemin)
+    return chemin
+
+
 def nb_points(outils_, fichier):
     out = lancer([outils_["pdal"], "info", "--summary", fichier])
     return int(json.loads(out)["summary"]["num_points"])
@@ -360,8 +370,7 @@ def executer(p, entrees, tache=None, gp=None):
     longueur_axe = sum(A.longueur(l) for l in lignes)
     stats = {"longueur_axe": longueur_axe, "surface_corridor": poly.area()}
 
-    dossier = os.path.join(p.dossier_sortie, nom_dossier(p, time.strftime("%Y%m%d-%H%M")))
-    os.makedirs(dossier, exist_ok=True)
+    dossier = dossier_unique(os.path.join(p.dossier_sortie, nom_dossier(p, time.strftime("%Y%m%d-%H%M"))))
     scr = p.scr_sortie
     fichiers["axe"] = ecrire_gpkg(os.path.join(dossier, "axe.gpkg"), "axe",
                                   [transformer(ligne_qgs(l), scr) for l in lignes], scr, "LineString")
