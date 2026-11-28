@@ -10,7 +10,13 @@
 - **Contrôle croisé MNT nuage / MNT IGN** (7,38 M pixels communs) : écart moyen −0,005 m, écart-type 0,064 m,
   93,1 % des pixels à moins de 0,10 m, 0,17 % au-delà de 0,50 m (maximum local 6,5 m). Le maximum de 373,08 m est
   le même dans les deux (bout nord, X 1 620 410, Y 3 168 971 en CC44) : ce n'est pas un point aberrant.
-- **Reste :** case de découpage et bouton d'export DXF dans la fenêtre QGIS.
+- **Fenêtre QGIS (14:00, avec YannFR81)**, D84 PR 23 → 25, CC44 :
+  - bouton « Exporter seulement l'axe en DXF » : fichier écrit en quelques secondes, calques AXE /
+    POINTS_EXTRACTION / CORRIDOR, textes « DEBUT 81-D84-U-4 PR 23+0 » / « FIN … PR 25+0 », coordonnées CC44 ;
+  - case « Découper aussi le nuage en fichiers de 500 000 points » : terminé en 39 s, 12 fichiers dans
+    `nuage_decoupe_500k/`, total 5 644 033 points (= nuage complet), maximum 470 337 ; couches ajoutées au projet.
+  - QGIS crée `nuage_sol.copc.laz` à côté du nuage quand il l'affiche (index COPC de QGIS, pas l'extension).
+- **Tous les modes et options du cahier des charges v1 ont maintenant été essayés en réel.**
 
 ## 2026-11-28 (01:10) — Claude — DXF de l'axe, découpage CivilCraft, relecture #122
 - **DXF de l'axe (demande YannFR81)** : `axe.dxf` à chaque extraction + bouton « Exporter seulement l'axe en DXF »
