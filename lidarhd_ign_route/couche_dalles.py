@@ -2,13 +2,13 @@
 rouge si à télécharger (lien dans la table attributaire). Fil principal uniquement."""
 
 from qgis.core import (
-    QgsCategorizedSymbolRenderer, QgsFeature, QgsField, QgsFillSymbol, QgsGeometry, QgsPalLayerSettings,
+    QgsCategorizedSymbolRenderer, QgsFeature, QgsFillSymbol, QgsGeometry, QgsPalLayerSettings,
     QgsProject, QgsRectangle, QgsRendererCategory, QgsTextFormat, QgsVectorLayer, QgsVectorLayerSimpleLabeling,
 )
-from qgis.PyQt.QtCore import QVariant
 from qgis.PyQt.QtGui import QColor
 
-from .dalles import dalles_locales, emprise_dalle, fichier_local
+from .compat import champ_texte
+from .dalles import dalles_locales, emprise_dalle
 
 PROPRIETE = "lidarhd_ign_route/dalles"
 LOCALE, A_TELECHARGER = "disponible", "à télécharger"
@@ -28,13 +28,13 @@ def construire(dalles_wfs, dossier, nom="Dalles LiDAR HD"):
     couche = QgsVectorLayer("Polygon?crs=EPSG:2154", nom, "memory")
     couche.setCustomProperty(PROPRIETE, True)
     fournisseur = couche.dataProvider()
-    fournisseur.addAttributes([QgsField(n, QVariant.String) for n in ("dalle", "statut", "fichier", "url", "vol", "classement")])
+    fournisseur.addAttributes([champ_texte(n) for n in ("dalle", "statut", "fichier", "url", "vol", "classement")])
     couche.updateFields()
     entites = []
     for c, l in sorted(lignes.items()):
         f = QgsFeature(couche.fields())
         f.setGeometry(QgsGeometry.fromRect(QgsRectangle(*emprise_dalle(c))))
-        chemin = locales.get(c) or fichier_local(dossier, c)
+        chemin = locales.get(c)   # dossier déjà parcouru une fois (relecture Antigravity #122)
         f.setAttributes([c, LOCALE if chemin else A_TELECHARGER, chemin or "", l["url"], l["vol"], l["classement"]])
         entites.append(f)
     fournisseur.addFeatures(entites)

@@ -13,7 +13,7 @@ Auteur : **YannFR81**
 - Sous Windows, utiliser une installation **OSGeo4W** propre incluant :
   - `qgis-ltr-full` (avec GDAL / OGR)
   - `pdal` (≥ 2.5 / 2.10) et `python3-pdal`
-  - `pdal_wrench` (utilisé pour la triangulation TIN du MNT)
+  - `pdal_wrench` (triangulation TIN du MNT) est fourni avec `qgis-ltr` : pas de paquet séparé à cocher
 
 ### Installer l’extension
 - **Depuis un fichier ZIP** : dans QGIS, menu *Extensions → Installer/Gérer les extensions → Installer depuis un ZIP*, puis sélectionner l’archive de l’extension.

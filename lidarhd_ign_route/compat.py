@@ -19,6 +19,17 @@ def filtre_couches_lignes():
         return enum(QgsMapLayerProxyModel, "Filter", "LineLayer")
 
 
+def champ_texte(nom):
+    """QgsField texte : QMetaType (QGIS ≥ 3.38 / Qt6) sinon QVariant (QGIS 3.34, Qt5)."""
+    from qgis.core import QgsField
+    try:
+        from qgis.PyQt.QtCore import QMetaType
+        return QgsField(nom, QMetaType.Type.QString)
+    except (TypeError, AttributeError):
+        from qgis.PyQt.QtCore import QVariant
+        return QgsField(nom, QVariant.String)
+
+
 def fetch_qgis(url):
     """Téléchargement par le réseau de QGIS (proxy et authentification de l'utilisateur)."""
     from qgis.core import QgsBlockingNetworkRequest

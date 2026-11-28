@@ -285,13 +285,12 @@ def points_extraction(p, lignes):
 
 def ecrire_dxf_axe(exe, chemin_dxf, lignes, points, poly, scr, temp, tache=None):
     """DXF dans le SCR de sortie : calques AXE, POINTS_EXTRACTION (point + texte) et CORRIDOR."""
-    from qgis.core import QgsField
-    from qgis.PyQt.QtCore import QVariant
+    from .compat import champ_texte
     gpkg = os.path.join(temp, "axe_dxf.gpkg")
     ecrire_gpkg(gpkg, "axe", [transformer(ligne_qgs(l), scr) for l in lignes], scr, "LineString")
     # points : couche avec un champ « nom »
     couche = QgsVectorLayer("Point?crs=%s" % scr, "points", "memory")
-    couche.dataProvider().addAttributes([QgsField("nom", QVariant.String)])
+    couche.dataProvider().addAttributes([champ_texte("nom")])
     couche.updateFields()
     entites = []
     for x, y, texte in points:
@@ -313,7 +312,7 @@ def ecrire_dxf_axe(exe, chemin_dxf, lignes, points, poly, scr, temp, tache=None)
     sql = ("SELECT geom, 'AXE' AS Layer, NULL AS OGR_STYLE FROM axe "
            "UNION ALL SELECT geom, 'POINTS_EXTRACTION' AS Layer, NULL AS OGR_STYLE FROM points "
            "UNION ALL SELECT geom, 'POINTS_EXTRACTION' AS Layer, "
-           "'LABEL(f:\"Arial\",t:\"' || nom || '\",s:3g,dx:2g,dy:2g)' AS OGR_STYLE FROM points "
+           "'LABEL(f:\"Arial\",t:\"' || replace(nom, '\"', '') || '\",s:3g,dx:2g,dy:2g)' AS OGR_STYLE FROM points "
            "UNION ALL SELECT geom, 'CORRIDOR' AS Layer, NULL AS OGR_STYLE FROM corridor")
     if os.path.exists(chemin_dxf):
         os.remove(chemin_dxf)

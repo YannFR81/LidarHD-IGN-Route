@@ -1,5 +1,19 @@
 # Notes de suivi
 
+## 2026-11-28 (01:10) — Claude — DXF de l'axe, découpage CivilCraft, relecture #122
+- **DXF de l'axe (demande YannFR81)** : `axe.dxf` à chaque extraction + bouton « Exporter seulement l'axe en DXF »
+  (sans extraction), dans le SCR de sortie ; calques `AXE`, `POINTS_EXTRACTION` (point + texte « DEBUT
+  81-D84-U-4 PR 23+0 » / « FIN … »), `CORRIDOR`.
+- **CivilCraft (500 000 points par import)** : YannFR81 ne veut PAS d'éclaircissement → option « Découper aussi le
+  nuage en fichiers de N points au plus » (`filters.chipper`), fichiers voisins dans `nuage_decoupe_500k/`, nuage
+  complet et MNT conservés. Essai réel D84 PR 23 → 25 (CC44) : 12 fichiers, total 5 644 033 points = nuage
+  complet, maximum 470 337.
+- **Antigravity (979c538)** : `tests/test_fonds.py`, `tests/test_dalles_locales.py`, `README.md` (relu par Claude :
+  juste ; précision ajoutée : pdal_wrench fourni avec qgis-ltr). 51 tests OK.
+- **Relecture Antigravity #122 appliquée** : `compat.champ_texte` (QMetaType sous Qt6, QVariant sous QGIS 3.34),
+  plus de glob par dalle manquante, guillemets retirés des libellés DXF.
+- **Non vérifié dans la fenêtre QGIS** : case de découpage et bouton d'export DXF (QGIS non piloté, YannFR81 couché).
+
 ## 2026-11-28 (nuit, suite) — Claude — essais dans QGIS et fonds de carte
 - **Essais réels dans la fenêtre QGIS :** mode PR (D84 PR 23 → 25, CC44) et mode deux clics (859 m,
   2 484 146 points en 38 s) : OK, couches ajoutées au projet.
