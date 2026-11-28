@@ -284,3 +284,31 @@ def _ajouter_voisin(graphe, ligne, noeud, au_debut):
     if au_debut:
         return list(reversed(meilleur))[:-1] + ligne
     return ligne + meilleur[1:]
+
+
+def points_extraction(p, lignes):
+    """Points de début et de fin de l'extraction (Lambert 93) avec leur libellé : [(x, y, texte)].
+
+    Modes PR et clics : la ligne porte la marge à chaque bout, les points sont à « marge » mètres des extrémités
+    (c'est-à-dire aux PR + abscisses ou aux projetés des clics). Autres modes : extrémités de l'axe s'il est d'un
+    seul tenant.
+    """
+    if len(lignes) != 1 or len(lignes[0]) < 2:
+        return []
+    ligne = lignes[0]
+    total = longueur(ligne)
+    if p.mode in ("pr", "clics"):
+        m = min(p.marge_extremites, total / 2)
+        a, b = point_a(ligne, m), point_a(ligne, total - m)
+    else:
+        a, b = ligne[0], ligne[-1]
+    if p.mode == "pr":
+        textes = ("DEBUT %s PR %s+%g" % (p.section_debut, p.pr_debut, p.abscisse_debut),
+                  "FIN %s PR %s+%g" % (p.section_fin, p.pr_fin, p.abscisse_fin))
+    elif p.mode == "clics":
+        textes = ("DEBUT (clic)", "FIN (clic)")
+    elif p.mode == "communes":
+        textes = ("DEBUT commune %s" % p.commune_debut, "FIN commune %s" % p.commune_fin)
+    else:
+        textes = ("DEBUT", "FIN")
+    return [(a[0], a[1], textes[0]), (b[0], b[1], textes[1])]
