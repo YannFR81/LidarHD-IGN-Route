@@ -5,9 +5,12 @@
   nuage + MNT + courbes) : **statut ok en 257 s**, axe 9 143 m, corridor 184,9 ha, 15 dalles, 24 233 411 points
   de sol (13,1 pts/m²), MNT 0,5 m 6 868 × 14 817 px (131 à 373 m), courbes GPKG + DXF, aucune alerte.
   Sorties : `D:\LidarHD\sorties_essai\D84_81187_a_81078_20261128-1323\`.
-- **À regarder :** le maximum de 373 m du MNT (à contrôler visuellement sur la carte).
-- **Reste :** option MNT IGN en cas nominal (pas de dalle MNT locale) ; case de découpage et bouton d'export DXF
-  dans la fenêtre QGIS.
+- **Option MNT IGN, cas nominal** (15 dalles MNT 0,5 m téléchargées par YannFR81) : ok en 49 s, même grille que
+  le MNT calculé (6 868 × 14 817 px, origine identique grâce à `-tap`).
+- **Contrôle croisé MNT nuage / MNT IGN** (7,38 M pixels communs) : écart moyen −0,005 m, écart-type 0,064 m,
+  93,1 % des pixels à moins de 0,10 m, 0,17 % au-delà de 0,50 m (maximum local 6,5 m). Le maximum de 373,08 m est
+  le même dans les deux (bout nord, X 1 620 410, Y 3 168 971 en CC44) : ce n'est pas un point aberrant.
+- **Reste :** case de découpage et bouton d'export DXF dans la fenêtre QGIS.
 
 ## 2026-11-28 (01:10) — Claude — DXF de l'axe, découpage CivilCraft, relecture #122
 - **DXF de l'axe (demande YannFR81)** : `axe.dxf` à chaque extraction + bouton « Exporter seulement l'axe en DXF »
