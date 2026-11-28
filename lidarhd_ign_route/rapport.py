@@ -41,6 +41,7 @@ def html_rapport(p, r):
         ("surface_corridor", "Surface du corridor", "%.2f ha"),
         ("points", "Points extraits", "{:,}"),
         ("densite", "Densité moyenne", "%.1f points/m²"),
+        ("fichiers_decoupe", "Nuage découpé (CivilCraft) en", "%d fichiers"),
         ("duree", "Durée du calcul", "%.0f s"),
     ):
         if s.get(cle) is not None:
@@ -53,6 +54,13 @@ def html_rapport(p, r):
         lignes.append("<h2>Points d’attention</h2><ul>")
         lignes += ["<li class='alerte'>%s</li>" % _e(a) for a in r["alertes"]]
         lignes.append("</ul>")
+
+    if r.get("decoupe"):
+        lignes.append("<h2>Nuage découpé pour CivilCraft (sans éclaircissement)</h2><table>"
+                      "<tr><th>Fichier</th><th>Points</th></tr>")
+        lignes += ["<tr><td>%s</td><td>%s</td></tr>" % (_e(f), _e("{:,}".format(n).replace(",", " ")))
+                   for f, n in r["decoupe"]]
+        lignes.append("</table>")
 
     if r.get("dalles"):
         lignes.append("<h2>Dalles LiDAR HD utilisées</h2><table><tr><th>Dalle</th><th>Vol</th>"

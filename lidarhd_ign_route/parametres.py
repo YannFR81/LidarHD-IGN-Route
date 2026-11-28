@@ -52,6 +52,7 @@ class Parametres:
     classes: tuple = CLASSES_DEFAUT
     eclaircir: bool = False
     pas_eclaircissement: float = 1.0
+    max_points: int = 0       # > 0 : nuage découpé (sans éclaircir) en fichiers d'au plus ce nombre (CivilCraft : 500 000)
     # sources
     dossier_dalles: str = ""
     mnt_ign: bool = False
@@ -98,6 +99,8 @@ class Parametres:
             e.append("La marge aux extrémités doit être positive.")
         if not self.classes:
             e.append("Coche au moins une classe de points.")
+        if self.max_points < 0:
+            e.append("Le nombre maximal de points doit être positif.")
         if self.eclaircir and self.pas_eclaircissement <= 0:
             e.append("Le pas d’éclaircissement doit être positif.")
         if not (self.sortie_nuage or self.sortie_mnt or self.sortie_courbes):

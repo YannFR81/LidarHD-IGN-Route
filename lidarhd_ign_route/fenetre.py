@@ -260,6 +260,25 @@ class FenetreLidarRoute(QDialog):
         ligne.addWidget(self.sp_pas)
         ligne.addStretch()
         f.addRow(ligne)
+        ligne = QHBoxLayout()
+        self.ck_limite = QCheckBox("Découper aussi le nuage en fichiers de")
+        self.sp_limite = QDoubleSpinBox()
+        self.sp_limite.setRange(10000, 50000000)
+        self.sp_limite.setDecimals(0)
+        self.sp_limite.setSingleStep(100000)
+        self.sp_limite.setGroupSeparatorShown(True)
+        self.sp_limite.setValue(500000)
+        self.sp_limite.setSuffix(" points au plus")
+        self.ck_limite.setToolTip("Pour CivilCraft (500 000 points au plus par import) : le nuage de sol est découpé, "
+                                  "sans enlever aucun point, en fichiers voisins (dossier nuage_decoupe_500k) ; le "
+                                  "nuage complet et le MNT sont conservés.")
+        self.ck_limite.toggled.connect(self.sp_limite.setEnabled)
+        self.sp_limite.setEnabled(False)
+        ligne.addWidget(self.ck_limite)
+        ligne.addWidget(self.sp_limite)
+        ligne.addWidget(QLabel("(CivilCraft : 500 000)"))
+        ligne.addStretch()
+        f.addRow(ligne)
         v.addWidget(g)
         v.addStretch()
         return w
@@ -314,9 +333,15 @@ class FenetreLidarRoute(QDialog):
         for code, nom in SCR.items():
             self.cb_scr.addItem("%s (%s)" % (nom, code), code)
         f.addRow("Système de coordonnées", self.cb_scr)
-        note = QLabel("Altitudes NGF-IGN69, celles des dalles. Axe, corridor et rapport sont toujours produits.")
+        note = QLabel("Altitudes NGF-IGN69, celles des dalles. Axe (GPKG + DXF avec les points de début et de fin), "
+                      "corridor et rapport sont toujours produits.")
         note.setWordWrap(True)
         f.addRow(note)
+        bt_axe = QPushButton("Exporter seulement l’axe en DXF (sans extraction)")
+        bt_axe.setToolTip("Axe du tronçon choisi, points de début et de fin, contour du corridor, dans le système "
+                          "de coordonnées choisi ci-dessus ; fichier écrit dans le dossier de sortie.")
+        bt_axe.clicked.connect(self._exporter_axe)
+        f.addRow(bt_axe)
         v.addWidget(g)
         v.addStretch()
         return w
@@ -604,6 +629,7 @@ class FenetreLidarRoute(QDialog):
             classes=tuple(n for n, ck in self.ck_classes.items() if ck.isChecked()),
             eclaircir=self.ck_eclaircir.isChecked(),
             pas_eclaircissement=self.sp_pas.value(),
+            max_points=int(self.sp_limite.value()) if self.ck_limite.isChecked() else 0,
             dossier_dalles=self.fw_dalles.filePath(),
             mnt_ign=self.ck_mnt_ign.isChecked(),
             dossier_sortie=self.fw_sortie.filePath(),
@@ -637,6 +663,29 @@ class FenetreLidarRoute(QDialog):
         self.bouton_annuler.show()
         self._info("Extraction en cours : %s" % p.resume())
         QgsApplication.taskManager().addTask(self.tache)
+
+    def _exporter_axe(self):
+        from .axe import ErreurAxe
+        from .moteur import ErreurMoteur, exporter_axe_dxf, preparer_entrees
+        p = self.lire_parametres()
+        sans_objet = ("dossier des dalles", "classe", "au moins une sortie", "équidistance", "éclaircissement")
+        erreurs = [e for e in p.erreurs() if not any(m in e for m in sans_objet)]   # inutiles pour l'axe seul
+        if erreurs:
+            self._info("\n".join("• " + e for e in erreurs), erreur=True)
+            return
+        QApplication.setOverrideCursor(enum(Qt, "CursorShape", "WaitCursor"))
+        try:
+            chemin, alertes = exporter_axe_dxf(p, preparer_entrees(p), self.gp)
+        except (ErreurMoteur, ErreurAxe, ErreurGeoplateforme) as e:
+            self._info(str(e), erreur=True)
+            return
+        finally:
+            QApplication.restoreOverrideCursor()
+        self._sauver()
+        texte = "Axe exporté en DXF (%s) : %s\nCalques AXE, POINTS_EXTRACTION, CORRIDOR." % (p.scr_sortie, chemin)
+        if alertes:
+            texte += "\n• " + "\n• ".join(alertes)
+        self._info(texte)
 
     def _progression(self, valeur):
         self.barre.setValue(int(valeur))
@@ -681,6 +730,9 @@ class FenetreLidarRoute(QDialog):
         if s.get("points"):
             resume += ", %s points (%s/m²)" % ("{:,}".format(s["points"]).replace(",", " "),
                                                ("%.1f" % s["densite"]).replace(".", ","))
+        if s.get("fichiers_decoupe"):
+            resume += " ; découpé en %d fichiers de %s points au plus" % (
+                s["fichiers_decoupe"], "{:,}".format(tache.p.max_points).replace(",", " "))
         self.lab_estimation.setText(resume + ".")
         alertes = ("\nPoints d’attention :\n• " + "\n• ".join(r["alertes"])) if r["alertes"] else ""
         self._info("%s.\nRésultats : %s%s" % (resume, r["dossier"], alertes), erreur=False)
@@ -707,10 +759,11 @@ class FenetreLidarRoute(QDialog):
         for cle, ck in self._cases().items():
             s.setValue(CLE + cle, ck.isChecked())
         s.setValue(CLE + "pas_eclaircissement", self.sp_pas.value())
+        s.setValue(CLE + "max_points", self.sp_limite.value())
 
     def _cases(self):
         return {"eclaircir": self.ck_eclaircir, "mnt_ign": self.ck_mnt_ign, "sortie_nuage": self.ck_nuage,
-                "sortie_mnt": self.ck_mnt, "sortie_courbes": self.ck_courbes}
+                "sortie_mnt": self.ck_mnt, "sortie_courbes": self.ck_courbes, "limite": self.ck_limite}
 
     def _restaurer(self):
         s = QgsSettings()
@@ -744,11 +797,14 @@ class FenetreLidarRoute(QDialog):
         self.sp_maitresse.setValue(f("maitresse", 5))
         i = self.cb_scr.findData(s.value(CLE + "scr", "EPSG:2154"))
         self.cb_scr.setCurrentIndex(max(i, 0))
-        defauts = {"eclaircir": False, "mnt_ign": False, "sortie_nuage": True, "sortie_mnt": True, "sortie_courbes": True}
+        defauts = {"eclaircir": False, "mnt_ign": False, "sortie_nuage": True, "sortie_mnt": True, "sortie_courbes": True,
+                   "limite": False}
         for cle, ck in self._cases().items():
             ck.setChecked(str(s.value(CLE + cle, defauts[cle])).lower() == "true")
         self.sp_pas.setValue(f("pas_eclaircissement", 1.0))
         self.sp_pas.setEnabled(self.ck_eclaircir.isChecked())
+        self.sp_limite.setValue(f("max_points", 500000))
+        self.sp_limite.setEnabled(self.ck_limite.isChecked())
         self.sp_largeur.valueChanged.connect(self._maj_largeurs)
 
     def showEvent(self, event):

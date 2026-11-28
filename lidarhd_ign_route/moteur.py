@@ -23,7 +23,8 @@ from qgis.core import (
 from . import axe as A
 from .compat import enum, fetch_qgis
 from .dalles import (
-    eclaircir_plus_bas, ecrire_json, ecrire_liens, emprise_dalle, pipeline_dalle, pipeline_fusion, repartir,
+    eclaircir_plus_bas, ecrire_json, ecrire_liens, emprise_dalle, pipeline_dalle, pipeline_decoupe, pipeline_fusion,
+    repartir,
 )
 from .geoplateforme import ErreurGeoplateforme, Geoplateforme, cle_section
 from .rapport import html_rapport, nom_dossier
@@ -254,6 +255,89 @@ def construire_axe(p, gp, entrees, alertes):
     raise ErreurMoteur("Mode de délimitation inconnu : %s" % p.mode)
 
 
+def points_extraction(p, lignes):
+    """Points de début et de fin de l'extraction (Lambert 93) avec leur libellé : [(x, y, texte)].
+
+    Modes PR et clics : la ligne porte la marge à chaque bout, les points sont à « marge » mètres des extrémités
+    (c'est-à-dire aux PR + abscisses ou aux projetés des clics). Autres modes : extrémités de l'axe s'il est d'un
+    seul tenant.
+    """
+    if len(lignes) != 1 or len(lignes[0]) < 2:
+        return []
+    ligne = lignes[0]
+    total = A.longueur(ligne)
+    if p.mode in ("pr", "clics"):
+        m = min(p.marge_extremites, total / 2)
+        a, b = A.point_a(ligne, m), A.point_a(ligne, total - m)
+    else:
+        a, b = ligne[0], ligne[-1]
+    if p.mode == "pr":
+        textes = ("DEBUT %s PR %s+%g" % (p.section_debut, p.pr_debut, p.abscisse_debut),
+                  "FIN %s PR %s+%g" % (p.section_fin, p.pr_fin, p.abscisse_fin))
+    elif p.mode == "clics":
+        textes = ("DEBUT (clic)", "FIN (clic)")
+    elif p.mode == "communes":
+        textes = ("DEBUT commune %s" % p.commune_debut, "FIN commune %s" % p.commune_fin)
+    else:
+        textes = ("DEBUT", "FIN")
+    return [(a[0], a[1], textes[0]), (b[0], b[1], textes[1])]
+
+
+def ecrire_dxf_axe(exe, chemin_dxf, lignes, points, poly, scr, temp, tache=None):
+    """DXF dans le SCR de sortie : calques AXE, POINTS_EXTRACTION (point + texte) et CORRIDOR."""
+    from qgis.core import QgsField
+    from qgis.PyQt.QtCore import QVariant
+    gpkg = os.path.join(temp, "axe_dxf.gpkg")
+    ecrire_gpkg(gpkg, "axe", [transformer(ligne_qgs(l), scr) for l in lignes], scr, "LineString")
+    # points : couche avec un champ « nom »
+    couche = QgsVectorLayer("Point?crs=%s" % scr, "points", "memory")
+    couche.dataProvider().addAttributes([QgsField("nom", QVariant.String)])
+    couche.updateFields()
+    entites = []
+    for x, y, texte in points:
+        f = QgsFeature(couche.fields())
+        f.setGeometry(transformer(QgsGeometry.fromPointXY(QgsPointXY(x, y)), scr))
+        f["nom"] = texte
+        entites.append(f)
+    couche.dataProvider().addFeatures(entites)
+    opts = QgsVectorFileWriter.SaveVectorOptions()
+    opts.driverName, opts.layerName = "GPKG", "points"
+    opts.actionOnExistingFile = enum(QgsVectorFileWriter, "ActionOnExistingFile", "CreateOrOverwriteLayer")
+    QgsVectorFileWriter.writeAsVectorFormatV3(couche, gpkg, QgsCoordinateTransformContext(), opts)
+    opts.layerName = "corridor"
+    couche_c = QgsVectorLayer("MultiPolygon?crs=%s" % scr, "corridor", "memory")
+    fc = QgsFeature()
+    fc.setGeometry(transformer(poly, scr))
+    couche_c.dataProvider().addFeatures([fc])
+    QgsVectorFileWriter.writeAsVectorFormatV3(couche_c, gpkg, QgsCoordinateTransformContext(), opts)
+    sql = ("SELECT geom, 'AXE' AS Layer, NULL AS OGR_STYLE FROM axe "
+           "UNION ALL SELECT geom, 'POINTS_EXTRACTION' AS Layer, NULL AS OGR_STYLE FROM points "
+           "UNION ALL SELECT geom, 'POINTS_EXTRACTION' AS Layer, "
+           "'LABEL(f:\"Arial\",t:\"' || nom || '\",s:3g,dx:2g,dy:2g)' AS OGR_STYLE FROM points "
+           "UNION ALL SELECT geom, 'CORRIDOR' AS Layer, NULL AS OGR_STYLE FROM corridor")
+    if os.path.exists(chemin_dxf):
+        os.remove(chemin_dxf)
+    lancer([exe["ogr2ogr"], "-f", "DXF", chemin_dxf, gpkg, "-dialect", "SQLite", "-sql", sql], tache)
+    return chemin_dxf
+
+
+def exporter_axe_dxf(p, entrees, gp=None):
+    """Bouton « Exporter l'axe en DXF » (fil principal, sans extraction) : renvoie (chemin, alertes)."""
+    gp = gp or Geoplateforme(fetch_qgis)
+    alertes = []
+    lignes = construire_axe(p, gp, entrees, alertes)
+    poly = corridor(lignes, p.largeur_gauche, p.largeur_droite)
+    os.makedirs(p.dossier_sortie, exist_ok=True)
+    nom = nom_dossier(p, time.strftime("%Y%m%d-%H%M"))
+    chemin = os.path.join(p.dossier_sortie, nom + "_axe.dxf")
+    temp = tempfile.mkdtemp(prefix="lidarhd_axe_")
+    try:
+        ecrire_dxf_axe(outils(), chemin, lignes, points_extraction(p, lignes), poly, p.scr_sortie, temp)
+    finally:
+        shutil.rmtree(temp, ignore_errors=True)
+    return chemin, alertes
+
+
 # ----------------------------------------------------------------------------------------------- moteur
 def executer(p, entrees, tache=None, gp=None):
     """Toute la chaîne. Renvoie un dictionnaire de résultats (voir rapport.html_rapport)."""
@@ -284,6 +368,12 @@ def executer(p, entrees, tache=None, gp=None):
                                   [transformer(ligne_qgs(l), scr) for l in lignes], scr, "LineString")
     fichiers["corridor"] = ecrire_gpkg(os.path.join(dossier, "corridor.gpkg"), "corridor",
                                        [transformer(poly, scr)], scr, "MultiPolygon")
+    temp_axe = tempfile.mkdtemp(prefix="lidarhd_axe_", dir=dossier)
+    try:
+        fichiers["axe_dxf"] = ecrire_dxf_axe(exe, os.path.join(dossier, "axe.dxf"), lignes,
+                                             points_extraction(p, lignes), poly, scr, temp_axe, tache)
+    finally:
+        shutil.rmtree(temp_axe, ignore_errors=True)
 
     # 2. dalles concernées
     avancer(4, "Recherche des dalles")
@@ -355,6 +445,14 @@ def executer(p, entrees, tache=None, gp=None):
                 # deux dalles ; le minimum des minima par dalle est bien le minimum de la maille → résultat exact
                 _eclaircir(nuage, p.pas_eclaircissement, scr)
             stats["points"] = nb_points(exe, nuage)
+            if p.max_points and stats["points"] > p.max_points:
+                avancer(72, "Découpage en fichiers de %s points" % "{:,}".format(p.max_points).replace(",", " "))
+                fichiers["nuage_decoupe"], decoupe = _decouper(exe, nuage, dossier, temp, p, scr, tache)
+                stats["fichiers_decoupe"] = len(decoupe)
+                resultat["decoupe"] = [(os.path.basename(f), n) for f, n in decoupe]
+            elif p.max_points:
+                alertes.append("Le nuage compte déjà moins de %s points : pas de découpage nécessaire."
+                               % "{:,}".format(p.max_points).replace(",", " "))
             stats["densite"] = stats["points"] / max(stats["surface_corridor"], 1.0)
             if p.sortie_nuage:
                 fichiers["nuage"] = nuage
@@ -407,6 +505,22 @@ def executer(p, entrees, tache=None, gp=None):
     avancer(97, "Rapport")
     _ecrire_rapport(p, resultat, dossier, t0)
     return resultat
+
+
+def _decouper(exe, nuage, dossier, temp, p, scr, tache):
+    """Découpe le nuage complet, SANS éclaircir, en fichiers voisins d'au plus p.max_points points chacun
+    (CivilCraft : 500 000 par import) avec filters.chipper. Renvoie (dossier, [(fichier, points)])."""
+    sous = os.path.join(dossier, "nuage_decoupe_%dk" % (p.max_points // 1000))
+    os.makedirs(sous, exist_ok=True)
+    lancer([exe["pdal"], "pipeline", ecrire_json(
+        pipeline_decoupe(nuage, os.path.join(sous, "nuage_sol_#.laz"), p.max_points, scr),
+        os.path.join(temp, "decoupe.json"))], tache)
+    fichiers = sorted(os.path.join(sous, f) for f in os.listdir(sous) if f.endswith(".laz"))
+    morceaux = [(f, nb_points(exe, f)) for f in fichiers]
+    trop = [m for m in morceaux if m[1] > p.max_points]
+    if trop:
+        raise ErreurMoteur("Découpage : %d fichier(s) dépassent %d points." % (len(trop), p.max_points))
+    return sous, morceaux
 
 
 def _eclaircir(fichier, pas, scr):

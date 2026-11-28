@@ -98,6 +98,17 @@ def ecrire_json(pipeline, chemin):
     return chemin
 
 
+def pipeline_decoupe(nuage, motif_sortie, max_points, scr):
+    """Découpe SANS éclaircir en fichiers voisins d'au plus max_points (filters.chipper) ;
+    « # » du motif de sortie = numéro du fichier (writers.las)."""
+    return {"pipeline": [
+        {"type": "readers.las", "filename": nuage},
+        {"type": "filters.chipper", "capacity": int(max_points)},
+        {"type": "writers.las", "filename": motif_sortie, "compression": True, "minor_version": 4,
+         "dataformat_id": 6, "a_srs": scr, "forward": "all"},
+    ]}
+
+
 def eclaircir_plus_bas(x, y, z, pas):
     """Indices des points à garder : le plus bas de chaque maille carrée de « pas » m (numpy)."""
     import numpy as np

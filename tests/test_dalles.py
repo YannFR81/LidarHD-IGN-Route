@@ -53,6 +53,14 @@ def test_pipeline_fusion():
     assert [e["type"] for e in p] == ["readers.las", "readers.las", "filters.merge", "writers.las"]
 
 
+def test_pipeline_decoupe_sans_eclaircir():
+    from lidarhd_ign_route.dalles import pipeline_decoupe
+    p = pipeline_decoupe("n.laz", "d/nuage_sol_#.laz", 500000, "EPSG:3944")["pipeline"]
+    assert [e["type"] for e in p] == ["readers.las", "filters.chipper", "writers.las"]
+    assert p[1]["capacity"] == 500000
+    assert p[2]["filename"].endswith("_#.laz") and p[2]["a_srs"] == "EPSG:3944"
+
+
 def test_eclaircir_plus_bas():
     np = pytest.importorskip("numpy")
     from lidarhd_ign_route.dalles import eclaircir_plus_bas
