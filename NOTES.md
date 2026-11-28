@@ -1,5 +1,14 @@
 # Notes de suivi
 
+## 2026-11-28 (13:30) — Claude — mode communes, cas nominal
+- YannFR81 a téléchargé la dalle 0617-6284. Essai hors fenêtre (D84, Moulayrès 81187 → Damiatte 81078, CC44,
+  nuage + MNT + courbes) : **statut ok en 257 s**, axe 9 143 m, corridor 184,9 ha, 15 dalles, 24 233 411 points
+  de sol (13,1 pts/m²), MNT 0,5 m 6 868 × 14 817 px (131 à 373 m), courbes GPKG + DXF, aucune alerte.
+  Sorties : `D:\LidarHD\sorties_essai\D84_81187_a_81078_20261128-1323\`.
+- **À regarder :** le maximum de 373 m du MNT (à contrôler visuellement sur la carte).
+- **Reste :** option MNT IGN en cas nominal (pas de dalle MNT locale) ; case de découpage et bouton d'export DXF
+  dans la fenêtre QGIS.
+
 ## 2026-11-28 (01:10) — Claude — DXF de l'axe, découpage CivilCraft, relecture #122
 - **DXF de l'axe (demande YannFR81)** : `axe.dxf` à chaque extraction + bouton « Exporter seulement l'axe en DXF »
   (sans extraction), dans le SCR de sortie ; calques `AXE`, `POINTS_EXTRACTION` (point + texte « DEBUT
