@@ -288,7 +288,8 @@ def executer(p, entrees, tache=None, gp=None):
                                              points_extraction(p, lignes), poly, scr, temp_axe, tache)
     finally:
         shutil.rmtree(temp_axe, ignore_errors=True)
-    fichiers["axe_kml"] = ecrire_kml_axe(os.path.join(dossier, "axe.kml"), p, lignes, poly)
+    if getattr(p, "sortie_kml", False):
+        fichiers["axe_kml"] = ecrire_kml_axe(os.path.join(dossier, "axe.kml"), p, lignes, poly)
 
     # 2. dalles concernées
     avancer(4, "Recherche des dalles")

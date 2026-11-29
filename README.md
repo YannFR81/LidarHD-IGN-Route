@@ -65,6 +65,7 @@ L’extension **ne choisit pas la route** : le département, la RD et la délimi
 - **Dalles locales** : dossier contenant les dalles `.copc.laz` déjà téléchargées (sous-dossiers parcourus). *L’extension ne télécharge rien* (c’est le rôle du programme de téléchargement) : si des dalles manquent, elle génère un fichier `liens_dalles_manquantes.txt` (une URL par ligne, format `cartes.gouv.fr`), à ouvrir avec le programme de téléchargement, et s’arrête proprement.
 - **MNT** : toujours calculé à partir du nuage de sol (triangulation) ; l’option « MNT IGN » a été retirée le 2026-11-29.
 - **Dossier de sortie** et formats cochables (nuage LAZ, MNT GeoTIFF, courbes de niveau), en **Lambert 93 (`EPSG:2154`)** ou **CC44 (`EPSG:3944`)**.
+- **Axe en KML (Google Earth)** : case décochée par défaut ; cochée, l’extraction écrit aussi `axe.kml`.
 - **Exporter seulement l’axe en DXF / en KML (Google Earth)** : axe, points de début et de fin et corridor, sans extraction ; le KML est toujours en longitude / latitude (WGS84).
 
 Cliquer sur **Lancer** : le calcul s’exécute en tâche de fond (annulable) et ajoute automatiquement les couches produites au projet QGIS.

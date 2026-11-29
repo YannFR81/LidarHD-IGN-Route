@@ -61,6 +61,7 @@ class Parametres:
     sortie_mnt: bool = True
     pas_mnt: float = 0.5
     sortie_courbes: bool = True
+    sortie_kml: bool = False   # axe.kml (Google Earth) en plus, sur option (choix YannFR81)
     equidistance: float = 1.0
     maitresse: float = 5.0
     scr_sortie: str = "EPSG:2154"

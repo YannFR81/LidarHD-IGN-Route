@@ -244,13 +244,17 @@ class FenetreLidarRoute(QDialog):
         for ck in (self.ck_nuage, self.ck_mnt, self.ck_courbes):
             ck.setChecked(True)
             ck.toggled.connect(self._maj_sorties)
+        self.ck_kml = QCheckBox("Axe en KML (Google Earth)")
+        self.ck_kml.setToolTip("Écrit aussi axe.kml (axe, points de début et de fin, corridor, en longitude / "
+                               "latitude WGS84) dans le dossier de l’extraction")
+        f.addRow(self.ck_kml)
 
         self.cb_scr = QComboBox()
         for code, nom in SCR.items():
             self.cb_scr.addItem("%s (%s)" % (nom, code), code)
         f.addRow("Système de coordonnées", self.cb_scr)
-        note = QLabel("Altitudes NGF-IGN69, celles des dalles. Axe (GPKG + DXF avec les points de début et de fin, "
-                      "KML pour Google Earth), corridor et rapport sont toujours produits.")
+        note = QLabel("Altitudes NGF-IGN69, celles des dalles. Axe (GPKG + DXF avec les points de début et de fin), "
+                      "corridor et rapport sont toujours produits.")
         note.setWordWrap(True)
         f.addRow(note)
         ligne = QHBoxLayout()
@@ -487,6 +491,7 @@ class FenetreLidarRoute(QDialog):
             sortie_mnt=self.ck_mnt.isChecked(),
             pas_mnt=self.cb_pas_mnt.currentData(),
             sortie_courbes=self.ck_courbes.isChecked(),
+            sortie_kml=self.ck_kml.isChecked(),
             equidistance=self.sp_equi.value(),
             maitresse=self.sp_maitresse.value(),
             scr_sortie=self.cb_scr.currentData(),
@@ -630,7 +635,8 @@ class FenetreLidarRoute(QDialog):
 
     def _cases(self):
         return {"eclaircir": self.ck_eclaircir, "sortie_nuage": self.ck_nuage,
-                "sortie_mnt": self.ck_mnt, "sortie_courbes": self.ck_courbes, "limite": self.ck_limite}
+                "sortie_mnt": self.ck_mnt, "sortie_courbes": self.ck_courbes, "sortie_kml": self.ck_kml,
+                "limite": self.ck_limite}
 
     def _restaurer(self):
         s = QgsSettings()
@@ -656,6 +662,7 @@ class FenetreLidarRoute(QDialog):
         i = self.cb_scr.findData(s.value(CLE + "scr", "EPSG:2154"))
         self.cb_scr.setCurrentIndex(max(i, 0))
         defauts = {"eclaircir": False, "sortie_nuage": True, "sortie_mnt": True, "sortie_courbes": True,
+                   "sortie_kml": False,
                    "limite": False}
         for cle, ck in self._cases().items():
             ck.setChecked(str(s.value(CLE + cle, defauts[cle])).lower() == "true")

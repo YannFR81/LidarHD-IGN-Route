@@ -308,6 +308,7 @@ où l'on choisit la route ; l'extension QGIS lit les dalles déjà téléchargé
   « Mon axe » passe lui aussi par un fichier de tronçon.
 - **Export KML (demande YannFR81 du 2026-11-29)** : axe, points de début et de fin, corridor (QGIS) ou dalles
   colorées (programme), en longitude / latitude WGS84 pour Google Earth. Extension : bouton « … en KML » à côté
-  de « Exporter seulement l'axe en DXF » et `axe.kml` à chaque extraction ; programme de téléchargement : bouton
+  de « Exporter seulement l'axe en DXF » et case « Axe en KML (Google Earth) », décochée par défaut, qui écrit
+  `axe.kml` à l'extraction ; programme de téléchargement : bouton
   « Exporter en KML (Google Earth) » après la recherche (`<dossier des dalles>\troncons\<tronçon>.kml`).
   Module commun `kml.py` (Python pur) ; conversion Lambert 93 → WGS84 `lambert.py`, identique à PROJ.

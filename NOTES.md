@@ -10,6 +10,8 @@
 - **Vérifié :** 87 tests OK ; conversion Lambert 93 → WGS84 identique à PROJ (écart < 1 mm) ; hors écran sur le
   tronçon D81 : bouton KML, extraction (`axe.kml` 6,6 ko) ; programme en réel (dossier temporaire) : KML avec axe,
   DÉBUT/FIN et 4 dalles. Pas encore ouvert dans Google Earth.
+- **Option (demande YannFR81) :** `axe.kml` à l'extraction seulement si la case « Axe en KML (Google Earth) »
+  (onglet Sources et sorties) est cochée ; décochée par défaut, choix mémorisé (`Parametres.sortie_kml`).
 
 
 ## 2026-11-29 (22 h 30) — Claude — dépôt rendu public (demande YannFR81)
