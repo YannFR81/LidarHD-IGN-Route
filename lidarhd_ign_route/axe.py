@@ -11,7 +11,11 @@ Coordonnées en mètres (Lambert 93), sous forme de listes de tuples (x, y).
 import heapq
 import math
 
+from .geoplateforme import cle_section
+
 PRECISION = 0.01  # m : deux extrémités plus proches sont le même nœud
+TOLERANCE_PR = 15.0       # m : au-delà, alerte (cahier des charges §2)
+TOLERANCE_POINT = 100.0   # m : au-delà, erreur
 
 
 class ErreurAxe(Exception):
@@ -312,3 +316,93 @@ def points_extraction(p, lignes):
     else:
         textes = ("DEBUT", "FIN")
     return [(a[0], a[1], textes[0]), (b[0], b[1], textes[1])]
+
+
+# ----------------------------------------------------------------------------------------------- choix de l'axe
+def coords_geojson(geom):
+    """Lignes [(x, y)] d'une géométrie GeoJSON LineString / MultiLineString."""
+    if not geom:
+        return []
+    if geom["type"] == "LineString":
+        return [[tuple(c[:2]) for c in geom["coordinates"]]]
+    if geom["type"] == "MultiLineString":
+        return [[tuple(c[:2]) for c in partie] for partie in geom["coordinates"]]
+    return []
+
+
+def construire_axe(p, gp, entrees, alertes):
+    """Polylignes de l'axe en Lambert 93 selon le mode de délimitation de ``p`` (``parametres.Parametres``).
+
+    ``gp`` : ``geoplateforme.Geoplateforme`` ; ``entrees`` : {"clics": [(x, y)…], "axe": [lignes]} en Lambert 93
+    (préparées dans QGIS par ``moteur.preparer_entrees``, ou par le programme de téléchargement). Les mises en
+    garde sont ajoutées à ``alertes``. Partagé par l'extension QGIS et le programme de téléchargement.
+    """
+    if p.mode == "axe":
+        lignes = entrees["axe"]
+        if len(lignes) > 1 and p.largeur_gauche != p.largeur_droite:
+            g = Graphe(lignes)
+            lignes = [g.chemin_principal()]
+            alertes.append("Axe en plusieurs morceaux : chemin principal retenu pour les largeurs gauche/droite.")
+        return lignes
+
+    tron = gp.troncons(p.route, p.gestionnaire)
+    if not tron:
+        raise ErreurAxe("Aucun tronçon en service trouvé pour %s (%s) dans la BD TOPO." % (p.route, p.gestionnaire))
+    lignes_tron = [l for t in tron for l in coords_geojson(t["geom"])]
+    graphe = Graphe(lignes_tron)
+    comps = graphe.composantes()
+    if len(comps) > 1 and p.mode == "entiere":
+        alertes.append("La route est en %d morceaux non reliés dans la BD TOPO : tous sont couverts par le "
+                       "corridor (sauf largeurs gauche/droite : morceau principal seul)." % len(comps))
+
+    if p.mode == "entiere":
+        if p.largeur_gauche != p.largeur_droite:
+            return [graphe.chemin_principal(comps[0])]
+        return lignes_tron
+
+    if p.mode == "communes":
+        def noeuds(code):
+            res = set()
+            for t in tron:
+                if code in (t["props"].get("insee_commune_gauche"), t["props"].get("insee_commune_droite")):
+                    for l in coords_geojson(t["geom"]):
+                        res |= {_cle(l[0]), _cle(l[-1])}
+            return [n for n in res if n in graphe.coord]
+        debut, fin = noeuds(p.commune_debut), noeuds(p.commune_fin)
+        if not debut or not fin:
+            raise ErreurAxe("La route ne traverse pas l’une des communes choisies.")
+        a = graphe.plus_loin(debut, fin)
+        b = graphe.plus_loin(fin, [a])
+        return [graphe.chemin(a, b)]
+
+    if p.mode == "pr":
+        prs = gp.points_de_repere(p.route, p.gestionnaire)
+
+        def trouver(section, libelle):
+            for e in prs:
+                pr = e["props"]
+                nom = str(pr.get("libelle") or pr.get("numero") or "")   # même repli que geoplateforme.sections_pr
+                if pr.get("identifiant_de_section") == section and nom == str(libelle) \
+                        and pr.get("type_de_pr") in ("PR", "PR0", "PRF") and e["geom"]:
+                    if pr.get("statut") == "Calculé":
+                        alertes.append("PR %s de %s : position calculée (non confirmée par le Département)." % (libelle, section))
+                    return pr, tuple(e["geom"]["coordinates"][:2])
+            raise ErreurAxe("PR %s introuvable dans la section %s." % (libelle, section))
+        pr_a, pa = trouver(p.section_debut, p.pr_debut)
+        pr_b, pb = trouver(p.section_fin, p.pr_fin)
+        da, db = p.abscisse_debut, p.abscisse_fin
+        if (cle_section(p.section_fin), pr_b.get("ordre") or 0) < (cle_section(p.section_debut), pr_a.get("ordre") or 0):
+            pa, pb, da, db = pb, pa, db, da
+            alertes.append("PR de fin avant le PR de début dans le sens de la route : inversés.")
+        ligne, infos = troncon_entre_points(graphe, pa, pb, p.marge_extremites, da, db, TOLERANCE_POINT)
+        for nom, e in (("début", infos["ecart_a"]), ("fin", infos["ecart_b"])):
+            if e > TOLERANCE_PR:
+                alertes.append("PR de %s à %.0f m de l’axe BD TOPO (seuil %.0f m) : vérifie la coupe." % (nom, e, TOLERANCE_PR))
+        return [ligne]
+
+    if p.mode == "clics":
+        pa, pb = entrees["clics"]
+        ligne, _ = troncon_entre_points(graphe, pa, pb, p.marge_extremites, 0, 0, TOLERANCE_POINT)
+        return [ligne]
+
+    raise ErreurAxe("Mode de délimitation inconnu : %s" % p.mode)

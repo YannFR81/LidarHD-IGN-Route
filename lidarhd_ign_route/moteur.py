@@ -21,18 +21,16 @@ from qgis.core import (
 )
 
 from . import axe as A
-from .axe import points_extraction
+from .axe import coords_geojson as _coords, construire_axe, points_extraction  # noqa: F401 (_coords : fenetre)
 from .compat import enum, fetch_qgis
 from .dalles import (
     eclaircir_plus_bas, ecrire_json, ecrire_liens, emprise_dalle, pipeline_dalle, pipeline_decoupe, pipeline_fusion,
     repartir,
 )
-from .geoplateforme import ErreurGeoplateforme, Geoplateforme, cle_section
+from .geoplateforme import ErreurGeoplateforme, Geoplateforme
 from .rapport import html_rapport, nom_dossier
 
 L93 = "EPSG:2154"
-TOLERANCE_PR = 15.0       # m : au-delà, alerte (cahier des charges §2)
-TOLERANCE_POINT = 100.0   # m : au-delà, erreur
 
 
 class ErreurMoteur(Exception):
@@ -97,17 +95,6 @@ def nb_points(outils_, fichier):
 
 
 # ----------------------------------------------------------------------------------------------- géométrie
-def _coords(geom):
-    """Lignes [(x, y)] d'une géométrie GeoJSON LineString / MultiLineString."""
-    if not geom:
-        return []
-    if geom["type"] == "LineString":
-        return [[tuple(c[:2]) for c in geom["coordinates"]]]
-    if geom["type"] == "MultiLineString":
-        return [[tuple(c[:2]) for c in partie] for partie in geom["coordinates"]]
-    return []
-
-
 def ligne_qgs(coords):
     return QgsGeometry.fromPolylineXY([QgsPointXY(x, y) for x, y in coords])
 
@@ -190,80 +177,6 @@ def preparer_entrees(p, projet=None):
         if not entrees["axe"]:
             raise ErreurMoteur("La couche d’axe ne contient aucune ligne.")
     return entrees
-
-
-# ----------------------------------------------------------------------------------------------- axe
-def construire_axe(p, gp, entrees, alertes):
-    """Polylignes de l'axe en Lambert 93, et l'information « ordonné » (une seule ligne de début à fin)."""
-    if p.mode == "axe":
-        lignes = entrees["axe"]
-        if len(lignes) > 1 and p.largeur_gauche != p.largeur_droite:
-            g = A.Graphe(lignes)
-            lignes = [g.chemin_principal()]
-            alertes.append("Axe en plusieurs morceaux : chemin principal retenu pour les largeurs gauche/droite.")
-        return lignes
-
-    tron = gp.troncons(p.route, p.gestionnaire)
-    if not tron:
-        raise ErreurMoteur("Aucun tronçon en service trouvé pour %s (%s) dans la BD TOPO." % (p.route, p.gestionnaire))
-    lignes_tron = [l for t in tron for l in _coords(t["geom"])]
-    graphe = A.Graphe(lignes_tron)
-    comps = graphe.composantes()
-    if len(comps) > 1 and p.mode == "entiere":
-        alertes.append("La route est en %d morceaux non reliés dans la BD TOPO : tous sont couverts par le "
-                       "corridor (sauf largeurs gauche/droite : morceau principal seul)." % len(comps))
-
-    if p.mode == "entiere":
-        if p.largeur_gauche != p.largeur_droite:
-            return [graphe.chemin_principal(comps[0])]
-        return lignes_tron
-
-    if p.mode == "communes":
-        def noeuds(code):
-            res = set()
-            for t in tron:
-                if code in (t["props"].get("insee_commune_gauche"), t["props"].get("insee_commune_droite")):
-                    for l in _coords(t["geom"]):
-                        res |= {A._cle(l[0]), A._cle(l[-1])}
-            return [n for n in res if n in graphe.coord]
-        debut, fin = noeuds(p.commune_debut), noeuds(p.commune_fin)
-        if not debut or not fin:
-            raise ErreurMoteur("La route ne traverse pas l’une des communes choisies.")
-        a = graphe.plus_loin(debut, fin)
-        b = graphe.plus_loin(fin, [a])
-        return [graphe.chemin(a, b)]
-
-    if p.mode == "pr":
-        prs = gp.points_de_repere(p.route, p.gestionnaire)
-
-        def trouver(section, libelle):
-            for e in prs:
-                pr = e["props"]
-                nom = str(pr.get("libelle") or pr.get("numero") or "")   # même repli que geoplateforme.sections_pr
-                if pr.get("identifiant_de_section") == section and nom == str(libelle) \
-                        and pr.get("type_de_pr") in ("PR", "PR0", "PRF") and e["geom"]:
-                    if pr.get("statut") == "Calculé":
-                        alertes.append("PR %s de %s : position calculée (non confirmée par le Département)." % (libelle, section))
-                    return pr, tuple(e["geom"]["coordinates"][:2])
-            raise ErreurMoteur("PR %s introuvable dans la section %s." % (libelle, section))
-        pr_a, pa = trouver(p.section_debut, p.pr_debut)
-        pr_b, pb = trouver(p.section_fin, p.pr_fin)
-        da, db = p.abscisse_debut, p.abscisse_fin
-        if (cle_section(p.section_fin), pr_b.get("ordre") or 0) < (cle_section(p.section_debut), pr_a.get("ordre") or 0):
-            pa, pb, da, db = pb, pa, db, da
-            alertes.append("PR de fin avant le PR de début dans le sens de la route : inversés.")
-        ligne, infos = A.troncon_entre_points(graphe, pa, pb, p.marge_extremites, da, db, TOLERANCE_POINT)
-        for nom, e in (("début", infos["ecart_a"]), ("fin", infos["ecart_b"])):
-            if e > TOLERANCE_PR:
-                alertes.append("PR de %s à %.0f m de l’axe BD TOPO (seuil %.0f m) : vérifie la coupe." % (nom, e, TOLERANCE_PR))
-        return [ligne]
-
-    if p.mode == "clics":
-        pa, pb = entrees["clics"]
-        ligne, _ = A.troncon_entre_points(graphe, pa, pb, p.marge_extremites, 0, 0, TOLERANCE_POINT)
-        return [ligne]
-
-    raise ErreurMoteur("Mode de délimitation inconnu : %s" % p.mode)
 
 
 def ecrire_dxf_axe(exe, chemin_dxf, lignes, points, poly, scr, temp, tache=None):

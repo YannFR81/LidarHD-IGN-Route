@@ -5,6 +5,7 @@ Une dalle couvre 1 km × 1 km ; ``coordonnees_nw`` = « XXXX-YYYY » en km = coi
 
 import glob
 import json
+import math
 import os
 import re
 
@@ -21,6 +22,90 @@ def emprise_dalle(coordonnees_nw):
 
 
 # Seules les dalles nuage servent (option MNT IGN retirée le 2026-11-29).
+def nom_dalle(i, j):
+    """« 0619-6292 » depuis les indices kilométriques du coin nord-ouest."""
+    return "%04d-%04d" % (i, j)
+
+
+def _dist_point_segment(p, a, b):
+    ax, ay = a
+    dx, dy = b[0] - ax, b[1] - ay
+    l2 = dx * dx + dy * dy
+    t = 0.0 if l2 == 0 else max(0.0, min(1.0, ((p[0] - ax) * dx + (p[1] - ay) * dy) / l2))
+    return math.hypot(p[0] - ax - t * dx, p[1] - ay - t * dy)
+
+
+def _segment_coupe_rectangle(a, b, r):
+    """Vrai si le segment [a, b] touche le rectangle r = (xmin, ymin, xmax, ymax) (Liang-Barsky)."""
+    x0, y0, x1, y1 = r
+    t0, t1 = 0.0, 1.0
+    dx, dy = b[0] - a[0], b[1] - a[1]
+    for pk, qk in ((-dx, a[0] - x0), (dx, x1 - a[0]), (-dy, a[1] - y0), (dy, y1 - a[1])):
+        if pk == 0:
+            if qk < 0:
+                return False
+        else:
+            t = qk / pk
+            if pk < 0:
+                t0 = max(t0, t)
+            else:
+                t1 = min(t1, t)
+            if t0 > t1:
+                return False
+    return True
+
+
+def distance_segment_rectangle(a, b, r):
+    """Distance minimale (m) entre le segment [a, b] et le rectangle r (0 s'ils se touchent)."""
+    if _segment_coupe_rectangle(a, b, r):
+        return 0.0
+    x0, y0, x1, y1 = r
+    coins = ((x0, y0), (x1, y0), (x1, y1), (x0, y1))
+    cotes = list(zip(coins, coins[1:] + coins[:1]))
+    return min([_dist_point_segment(c, a, b) for c in coins] +
+               [_dist_point_segment(q, c, d) for q in (a, b) for c, d in cotes])
+
+
+def dalles_proches(lignes, distance):
+    """Noms des dalles de 1 km dont le carré est à au plus ``distance`` m d'une des lignes (Lambert 93).
+
+    Calcul exact (pas d'approximation du tampon) : c'est un sur-ensemble des dalles que l'extension QGIS
+    retiendra pour un corridor de même largeur, donc aucune ne manquera au découpage.
+    """
+    noms = set()
+    for ligne in lignes:
+        for a, b in zip(ligne, ligne[1:]):
+            i0 = int(math.floor((min(a[0], b[0]) - distance) / TAILLE))
+            i1 = int(math.floor((max(a[0], b[0]) + distance) / TAILLE))
+            j0 = int(math.floor((min(a[1], b[1]) - distance) / TAILLE))
+            j1 = int(math.floor((max(a[1], b[1]) + distance) / TAILLE))
+            # une case de plus de chaque côté : une ligne posée sur une limite touche aussi la dalle voisine
+            for i in range(i0 - 1, i1 + 2):
+                for j in range(j0 - 1, j1 + 2):
+                    nom = nom_dalle(i, j + 1)        # coin nord-ouest : ordonnée du haut du carré
+                    if nom in noms:
+                        continue
+                    r = (i * TAILLE, j * TAILLE, (i + 1) * TAILLE, (j + 1) * TAILLE)
+                    if distance_segment_rectangle(a, b, r) <= distance:
+                        noms.add(nom)
+    return noms
+
+
+def blocs(noms, cote=5):
+    """Regroupe des noms de dalles en emprises de ``cote`` km (Lambert 93) pour interroger le WFS par morceaux."""
+    groupes = {}
+    for nom in noms:
+        x0, y0, _x1, _y1 = emprise_dalle(nom)
+        groupes.setdefault((int(x0 // (cote * TAILLE)), int(y0 // (cote * TAILLE))), set()).add(nom)
+    res = []
+    for (bi, bj), membres in sorted(groupes.items()):
+        emp = [emprise_dalle(n) for n in membres]
+        # emprise resserrée d'1 m : le WFS (intersects) ne renvoie pas les dalles voisines qui touchent le bord
+        res.append(((min(e[0] for e in emp) + 1, min(e[1] for e in emp) + 1,
+                     max(e[2] for e in emp) - 1, max(e[3] for e in emp) - 1), membres))
+    return res
+
+
 MOTIF = "LHD_FXX_%s_%s_PTS_*.laz"
 URL = "url_npl"
 
