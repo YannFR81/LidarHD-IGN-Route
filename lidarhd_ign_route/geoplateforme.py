@@ -121,7 +121,7 @@ class Geoplateforme:
 
     def dalles(self, bbox):
         """Métadonnées des dalles LiDAR HD dont l'emprise touche la boîte (Lambert 93)."""
-        champs = ["coordonnees_nw", "url_npl", "url_mnt", "nombre_points", "procede_classement",
+        champs = ["coordonnees_nw", "url_npl", "nombre_points", "procede_classement",
                   "date_debut_acquisition", "date_fin_acquisition", "date_edition", "code_mission"]
         return [e["props"] for e in self.entites(DALLES, None, champs, "EPSG:2154", bbox)]
 

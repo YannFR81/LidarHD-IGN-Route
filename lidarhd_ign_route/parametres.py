@@ -55,7 +55,6 @@ class Parametres:
     max_points: int = 0       # > 0 : nuage découpé (sans éclaircir) en fichiers d'au plus ce nombre (CivilCraft : 500 000)
     # sources
     dossier_dalles: str = ""
-    mnt_ign: bool = False
     # sorties
     dossier_sortie: str = ""
     sortie_nuage: bool = True

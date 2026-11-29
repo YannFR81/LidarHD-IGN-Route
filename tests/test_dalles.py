@@ -20,7 +20,6 @@ def test_fichier_local_repartition_et_liens(tmp_path):
     f.write_bytes(b"LASF")
     assert fichier_local(str(tmp_path), "0619-6292") == str(f)
     assert fichier_local(str(tmp_path), "0620-6292") is None
-    assert fichier_local(str(tmp_path), "0619-6292", "mnt") is None
     assert fichier_local("", "0619-6292") is None
     d1 = {"coordonnees_nw": "0619-6292", "url_npl": "https://exemple/a.copc.laz"}
     d2 = {"coordonnees_nw": "0620-6292", "url_npl": "https://exemple/b.copc.laz"}

@@ -57,7 +57,7 @@ def outils():
             if os.path.isfile(chemin):
                 return chemin
         return shutil.which(nom) or nom
-    return {n: trouver(n) for n in ("pdal", "pdal_wrench", "gdalwarp", "gdal_contour", "gdalbuildvrt",
+    return {n: trouver(n) for n in ("pdal", "pdal_wrench", "gdalwarp", "gdal_contour",
                                     "ogr2ogr", "ogrinfo")}
 
 
@@ -372,26 +372,16 @@ def executer(p, entrees, tache=None, gp=None):
         raise ErreurMoteur("Aucune dalle LiDAR HD ne couvre le corridor (zone pas encore publiée par l’IGN ?).")
     dalles.sort(key=lambda d: d["coordonnees_nw"])
 
-    besoin_nuage = p.sortie_nuage or ((p.sortie_mnt or p.sortie_courbes) and not p.mnt_ign)
+    # le MNT et les courbes sont toujours calculés à partir du nuage de sol
     besoin_mnt = p.sortie_mnt or p.sortie_courbes
     resultat = {"dossier": dossier, "fichiers": fichiers, "alertes": alertes, "stats": stats, "dalles": []}
 
-    manquantes_tot = []
-    if besoin_nuage:
-        presentes, manquantes = repartir(dalles, p.dossier_dalles, "nuage")
-        if manquantes:
-            fichiers["liens"] = os.path.join(dossier, "liens_dalles_manquantes.txt")
-            ecrire_liens(manquantes, fichiers["liens"], "nuage")
-            manquantes_tot += manquantes
-    if besoin_mnt and p.mnt_ign:
-        presentes_mnt, manquantes_mnt = repartir(dalles, p.dossier_dalles, "mnt")
-        if manquantes_mnt:
-            fichiers["liens_mnt"] = os.path.join(dossier, "liens_mnt_manquants.txt")
-            ecrire_liens(manquantes_mnt, fichiers["liens_mnt"], "mnt")
-            manquantes_tot += manquantes_mnt
-    if manquantes_tot:
+    presentes, manquantes = repartir(dalles, p.dossier_dalles)
+    if manquantes:
+        fichiers["liens"] = os.path.join(dossier, "liens_dalles_manquantes.txt")
+        ecrire_liens(manquantes, fichiers["liens"])
         resultat["statut"] = "dalles_manquantes"
-        resultat["manquantes"] = sorted({d["coordonnees_nw"] for d in manquantes_tot})
+        resultat["manquantes"] = sorted({d["coordonnees_nw"] for d in manquantes})
         resultat["dalles"] = [{k: v for k, v in d.items() if k != "_morceau"} for d in dalles]
         _ecrire_rapport(p, resultat, dossier, t0)
         return resultat
@@ -399,66 +389,56 @@ def executer(p, entrees, tache=None, gp=None):
     temp = tempfile.mkdtemp(prefix="lidarhd_", dir=dossier)
     try:
         # 3. nuage de sol, dalle par dalle
-        nuage = None
-        if besoin_nuage:
-            morceaux = []
-            for i, (d, chemin) in enumerate(presentes):
-                avancer(5 + int(60 * i / len(presentes)), "Dalle %s (%d/%d)" % (d["coordonnees_nw"], i + 1, len(presentes)))
-                sortie = os.path.join(temp, "dalle_%s.laz" % d["coordonnees_nw"])
-                pipe = pipeline_dalle(chemin, d["_morceau"].asWkt(2), p.classes, sortie, scr)
-                lancer([exe["pdal"], "pipeline", ecrire_json(pipe, sortie + ".json")], tache)
-                if p.eclaircir:
-                    _eclaircir(sortie, p.pas_eclaircissement, scr)
-                if os.path.exists(sortie) and nb_points(exe, sortie) > 0:
-                    morceaux.append(sortie)
-                resultat["dalles"].append(dict({k: v for k, v in d.items() if k != "_morceau"}, fichier=chemin))
-            if not morceaux:
-                raise ErreurMoteur("Aucun point des classes %s dans le corridor." % "+".join(map(str, p.classes)))
-            avancer(66, "Fusion du nuage")
-            nuage = os.path.join(dossier if p.sortie_nuage else temp, "nuage_sol.laz")
-            if len(morceaux) == 1:
-                shutil.copyfile(morceaux[0], nuage)
-            else:
-                lancer([exe["pdal"], "pipeline", ecrire_json(pipeline_fusion(morceaux, nuage, scr),
-                                                              os.path.join(temp, "fusion.json"))], tache)
-            if p.eclaircir and len(morceaux) > 1:
-                # 2e passe sur le nuage fusionné (déjà réduit) : supprime les doublons des mailles à cheval sur
-                # deux dalles ; le minimum des minima par dalle est bien le minimum de la maille → résultat exact
-                _eclaircir(nuage, p.pas_eclaircissement, scr)
-            stats["points"] = nb_points(exe, nuage)
-            if p.max_points and stats["points"] > p.max_points:
-                avancer(72, "Découpage en fichiers de %s points" % "{:,}".format(p.max_points).replace(",", " "))
-                fichiers["nuage_decoupe"], decoupe = _decouper(exe, nuage, dossier, temp, p, scr, tache)
-                stats["fichiers_decoupe"] = len(decoupe)
-                resultat["decoupe"] = [(os.path.basename(f), n) for f, n in decoupe]
-            elif p.max_points:
-                alertes.append("Le nuage compte déjà moins de %s points : pas de découpage nécessaire."
-                               % "{:,}".format(p.max_points).replace(",", " "))
-            stats["densite"] = stats["points"] / max(stats["surface_corridor"], 1.0)
-            if p.sortie_nuage:
-                fichiers["nuage"] = nuage
-            if stats["densite"] < 2:
-                alertes.append("Densité moyenne faible (%.1f points/m²) : bois ou bâti denses ? Vérifie le MNT." % stats["densite"])
+        morceaux = []
+        for i, (d, chemin) in enumerate(presentes):
+            avancer(5 + int(60 * i / len(presentes)), "Dalle %s (%d/%d)" % (d["coordonnees_nw"], i + 1, len(presentes)))
+            sortie = os.path.join(temp, "dalle_%s.laz" % d["coordonnees_nw"])
+            pipe = pipeline_dalle(chemin, d["_morceau"].asWkt(2), p.classes, sortie, scr)
+            lancer([exe["pdal"], "pipeline", ecrire_json(pipe, sortie + ".json")], tache)
+            if p.eclaircir:
+                _eclaircir(sortie, p.pas_eclaircissement, scr)
+            if os.path.exists(sortie) and nb_points(exe, sortie) > 0:
+                morceaux.append(sortie)
+            resultat["dalles"].append(dict({k: v for k, v in d.items() if k != "_morceau"}, fichier=chemin))
+        if not morceaux:
+            raise ErreurMoteur("Aucun point des classes %s dans le corridor." % "+".join(map(str, p.classes)))
+        avancer(66, "Fusion du nuage")
+        nuage = os.path.join(dossier if p.sortie_nuage else temp, "nuage_sol.laz")
+        if len(morceaux) == 1:
+            shutil.copyfile(morceaux[0], nuage)
         else:
-            resultat["dalles"] = [dict({k: v for k, v in d.items() if k != "_morceau"}) for d in dalles]
+            lancer([exe["pdal"], "pipeline", ecrire_json(pipeline_fusion(morceaux, nuage, scr),
+                                                          os.path.join(temp, "fusion.json"))], tache)
+        if p.eclaircir and len(morceaux) > 1:
+            # 2e passe sur le nuage fusionné (déjà réduit) : supprime les doublons des mailles à cheval sur
+            # deux dalles ; le minimum des minima par dalle est bien le minimum de la maille → résultat exact
+            _eclaircir(nuage, p.pas_eclaircissement, scr)
+        stats["points"] = nb_points(exe, nuage)
+        if p.max_points and stats["points"] > p.max_points:
+            avancer(72, "Découpage en fichiers de %s points" % "{:,}".format(p.max_points).replace(",", " "))
+            fichiers["nuage_decoupe"], decoupe = _decouper(exe, nuage, dossier, temp, p, scr, tache)
+            stats["fichiers_decoupe"] = len(decoupe)
+            resultat["decoupe"] = [(os.path.basename(f), n) for f, n in decoupe]
+        elif p.max_points:
+            alertes.append("Le nuage compte déjà moins de %s points : pas de découpage nécessaire."
+                           % "{:,}".format(p.max_points).replace(",", " "))
+        stats["densite"] = stats["points"] / max(stats["surface_corridor"], 1.0)
+        if p.sortie_nuage:
+            fichiers["nuage"] = nuage
+        if stats["densite"] < 2:
+            alertes.append("Densité moyenne faible (%.1f points/m²) : bois ou bâti denses ? Vérifie le MNT." % stats["densite"])
 
         # 4. MNT
         mnt = None
         if besoin_mnt:
             avancer(76, "Calcul du MNT")
             brut = os.path.join(temp, "mnt_brut.tif")
-            if p.mnt_ign:
-                vrt = os.path.join(temp, "mnt_ign.vrt")
-                lancer([exe["gdalbuildvrt"], vrt] + [c for _d, c in presentes_mnt], tache)
-                source, opts_srs = vrt, ["-s_srs", L93, "-t_srs", scr, "-r", "bilinear"]
-            else:
-                lancer([exe["pdal_wrench"], "to_raster_tin", "--input=" + nuage, "--output=" + brut,
-                        "--resolution=%g" % p.pas_mnt, "--tile-size=1000", "--threads=4"], tache)
-                source, opts_srs = brut, []
+            lancer([exe["pdal_wrench"], "to_raster_tin", "--input=" + nuage, "--output=" + brut,
+                    "--resolution=%g" % p.pas_mnt, "--tile-size=1000", "--threads=4"], tache)
             mnt = os.path.join(dossier if p.sortie_mnt else temp, "mnt_%sm.tif" % ("%g" % p.pas_mnt).replace(".", "_"))
             lancer([exe["gdalwarp"], "-overwrite", "-cutline", fichiers["corridor"], "-cl", "corridor",
                     "-crop_to_cutline", "-tap", "-tr", str(p.pas_mnt), str(p.pas_mnt), "-dstnodata", "-9999",
-                    "-co", "COMPRESS=DEFLATE", "-co", "TILED=YES"] + opts_srs + [source, mnt], tache)
+                    "-co", "COMPRESS=DEFLATE", "-co", "TILED=YES", brut, mnt], tache)
             if p.sortie_mnt:
                 fichiers["mnt"] = mnt
 

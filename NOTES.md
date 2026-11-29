@@ -1,5 +1,15 @@
 # Notes de suivi
 
+## 2026-11-29 (suite) — Claude — option MNT IGN retirée
+- **Fait (demande YannFR81) :** case « MNT IGN » retirée de la fenêtre ; `Parametres.mnt_ign`, branche
+  `gdalbuildvrt` du moteur, `liens_mnt_manquants.txt` et champ WFS `url_mnt` supprimés ; `dalles.py` ne connaît plus
+  que les dalles nuage (paramètre `sorte` retiré). Le nuage de sol est toujours calculé ; MNT et courbes viennent
+  toujours de lui. README mis à jour.
+- **Vérifié :** 55 tests OK ; essai réel hors fenêtre `essais/essai_mode_axe.py` (axe avec arc, CC44,
+  `D:\LidarHD`) : ok en 57 s, 5 758 526 points, nuage + MNT + courbes + DXF + rapport.
+- **Non vérifié :** affichage de la fenêtre dans QGIS (à recharger avec `reloadPlugin`).
+- **À relire par Antigravity :** `moteur.py` (bloc nuage désindenté, plus de `besoin_nuage`), `dalles.py`.
+
 ## 2026-11-29 — Claude — nouveau fonctionnement : programme de téléchargement + extension QGIS
 - Reprise du projet dans une discussion à part (55 tests OK, commit 90d6819).
 - **Décisions YannFR81 (discussion du 2026-11-29)** :

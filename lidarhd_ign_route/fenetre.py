@@ -293,9 +293,7 @@ class FenetreLidarRoute(QDialog):
         self.fw_dalles.setStorageMode(enum(QgsFileWidget, "StorageMode", "GetDirectory"))
         self.fw_dalles.setToolTip("Dossier des dalles .copc.laz déjà téléchargées (sous-dossiers compris). "
                                   "L’extension ne télécharge rien : s’il en manque, elle écrit leurs liens.")
-        self.ck_mnt_ign = QCheckBox("Utiliser le MNT LiDAR HD de l’IGN au lieu de trianguler le nuage")
         f.addRow("Dalles locales", self.fw_dalles)
-        f.addRow(self.ck_mnt_ign)
         v.addWidget(g)
 
         g = QGroupBox("Sorties")
@@ -631,7 +629,6 @@ class FenetreLidarRoute(QDialog):
             pas_eclaircissement=self.sp_pas.value(),
             max_points=int(self.sp_limite.value()) if self.ck_limite.isChecked() else 0,
             dossier_dalles=self.fw_dalles.filePath(),
-            mnt_ign=self.ck_mnt_ign.isChecked(),
             dossier_sortie=self.fw_sortie.filePath(),
             sortie_nuage=self.ck_nuage.isChecked(),
             sortie_mnt=self.ck_mnt.isChecked(),
@@ -709,7 +706,7 @@ class FenetreLidarRoute(QDialog):
             return
         r = tache.resultat
         if r.get("statut") == "dalles_manquantes":
-            liens = r["fichiers"].get("liens") or r["fichiers"].get("liens_mnt")
+            liens = r["fichiers"].get("liens")
             texte = ("%d dalle(s) manquante(s) dans %s : %s.\nLeurs liens de téléchargement sont dans :\n%s\n"
                      "Télécharge-les dans ce dossier, puis relance." % (
                          len(r["manquantes"]), tache.p.dossier_dalles, ", ".join(r["manquantes"]), liens))
@@ -762,7 +759,7 @@ class FenetreLidarRoute(QDialog):
         s.setValue(CLE + "max_points", self.sp_limite.value())
 
     def _cases(self):
-        return {"eclaircir": self.ck_eclaircir, "mnt_ign": self.ck_mnt_ign, "sortie_nuage": self.ck_nuage,
+        return {"eclaircir": self.ck_eclaircir, "sortie_nuage": self.ck_nuage,
                 "sortie_mnt": self.ck_mnt, "sortie_courbes": self.ck_courbes, "limite": self.ck_limite}
 
     def _restaurer(self):
@@ -797,7 +794,7 @@ class FenetreLidarRoute(QDialog):
         self.sp_maitresse.setValue(f("maitresse", 5))
         i = self.cb_scr.findData(s.value(CLE + "scr", "EPSG:2154"))
         self.cb_scr.setCurrentIndex(max(i, 0))
-        defauts = {"eclaircir": False, "mnt_ign": False, "sortie_nuage": True, "sortie_mnt": True, "sortie_courbes": True,
+        defauts = {"eclaircir": False, "sortie_nuage": True, "sortie_mnt": True, "sortie_courbes": True,
                    "limite": False}
         for cle, ck in self._cases().items():
             ck.setChecked(str(s.value(CLE + cle, defauts[cle])).lower() == "true")

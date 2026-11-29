@@ -47,7 +47,7 @@ Ouvrir l’extension depuis le menu ou la barre d’outils (**LiDAR HD IGN Route
 
 ### Onglet « Sources et sorties »
 - **Dalles locales** : dossier contenant les dalles `.copc.laz` déjà téléchargées (sous-dossiers parcourus). *L’extension ne télécharge pas les dalles automatiquement* : si des dalles manquent, elle génère un fichier `liens_dalles_manquantes.txt` (une URL par ligne, format `cartes.gouv.fr`) et s’arrête proprement.
-- **Option MNT IGN** : découper les dalles MNT `0,5 m` déjà calculées par l’IGN au lieu de trianguler le nuage.
+- **MNT** : toujours calculé à partir du nuage de sol (triangulation) ; l’option « MNT IGN » a été retirée le 2026-11-29.
 - **Dossier de sortie** et formats cochables (nuage LAZ, MNT GeoTIFF, courbes de niveau), en **Lambert 93 (`EPSG:2154`)** ou **CC44 (`EPSG:3944`)**.
 
 Cliquer sur **Lancer** : le calcul s’exécute en tâche de fond (annulable) et ajoute automatiquement les couches produites au projet QGIS.
