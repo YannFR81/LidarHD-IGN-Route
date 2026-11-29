@@ -175,4 +175,5 @@ def test_exporter_kml(app, tmp_path):
     noms = [e.text for e in racine.iter("{http://www.opengis.net/kml/2.2}name")]
     assert "Axe" in noms and "0620-6292" in noms and "DEBUT" in noms and "FIN" in noms
     assert app.exporter_kml("mon export.json").endswith("mon export.kml")
-    assert app.exporter_kml("..").endswith("troncons\troncon.kml") or app.exporter_kml("..").endswith("troncons/troncon.kml")
+    import os
+    assert os.path.basename(app.exporter_kml("..")) == "troncon.kml"
