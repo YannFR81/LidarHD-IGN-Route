@@ -31,6 +31,12 @@ class ErreurApplication(Exception):
     pass
 
 
+def bloc_ign(url):
+    """Bloc de diffusion IGN d'une dalle : dossier parent dans son URL (ex. « …_LAMB93_JP_2025-04-09 »)."""
+    chemin = url.split("?", 1)[0].rstrip("/")
+    return chemin.rsplit("/", 2)[-2] if chemin.count("/") >= 2 else ""
+
+
 def taille_lisible(octets):
     if octets is None:
         return "taille inconnue"
@@ -214,8 +220,8 @@ class Application:
             n = par_url.get(url, {}).get("nombre_points")
             if isinstance(n, (int, float)) and n > 0:
                 points[url] = n
-        ratio = self._octets_par_point(points)
-        tailles = {url: int(n * ratio) for url, n in points.items()}
+        ratios = self._octets_par_point(points)
+        tailles = {url: int(n * ratios[url]) for url, n in points.items()}
         sans_points = [u for u in a_faire if u not in points]
         tailles.update(self._tailles(sans_points))
         total = sum(t for t in tailles.values() if t) if tailles else 0
@@ -242,23 +248,39 @@ class Application:
                  "taille": taille_lisible(total), "place_libre": taille_lisible(place) if place is not None else ""}
         return {"dalles": dalles, "bilan": bilan, "alertes": alertes, "urls": a_faire}
 
-    def _octets_par_point(self, points, echantillon=4):
-        """Octets par point, calés sur la taille réelle de quelques dalles (une à la fois, sans saturer
-        le serveur) ; 6,5 si le serveur ne répond pas. Le rapport varie d'un bloc IGN à l'autre (5 à 7)."""
+    def _octets_par_point(self, points, par_bloc=2, maximum=10):
+        """Octets par point de chaque dalle {url: rapport}, calés bloc IGN par bloc.
+
+        Le rapport varie d'un bloc à l'autre (JP ≈ 6,6 ; JQ ≈ 5, mesuré le 2026-11-29) : pour chaque bloc
+        (dossier de l'URL, ex. « NUALHD_1-0__LAZ_LAMB93_JP_2025-04-09 »), la taille réelle de ``par_bloc``
+        dalles est demandée au serveur, une à la fois (au plus ``maximum`` requêtes en tout). Bloc non mesuré :
+        rapport moyen des blocs mesurés, sinon 6,5.
+        """
         if not points:
-            return OCTETS_PAR_POINT
-        urls = sorted(points)
-        pas = max(1, len(urls) // echantillon)
+            return {}
+        blocs_ = {}
+        for url in sorted(points):
+            blocs_.setdefault(bloc_ign(url), []).append(url)
         kw = {"ouvrir": self.ouvrir} if self.ouvrir else {}
-        octets = n = 0
-        for url in urls[::pas][:echantillon]:
-            try:
-                t = TL.taille_distante(url, timeout=20, **kw)
-            except Exception:
-                t = None
-            if t:
-                octets, n = octets + t, n + points[url]
-        return octets / n if n else OCTETS_PAR_POINT
+        mesures, restant = {}, maximum          # bloc → (octets, points)
+        for bloc, urls in sorted(blocs_.items(), key=lambda kv: -len(kv[1])):    # gros blocs d'abord
+            pas = max(1, len(urls) // par_bloc)
+            for url in urls[::pas][:par_bloc]:
+                if restant <= 0:
+                    break
+                restant -= 1
+                try:
+                    t = TL.taille_distante(url, timeout=20, **kw)
+                except Exception:
+                    t = None
+                if t:
+                    o, n = mesures.get(bloc, (0, 0))
+                    mesures[bloc] = (o + t, n + points[url])
+        tot_o = sum(o for o, _n in mesures.values())
+        tot_n = sum(n for _o, n in mesures.values())
+        defaut = tot_o / tot_n if tot_n else OCTETS_PAR_POINT
+        ratio_bloc = {b: o / n for b, (o, n) in mesures.items() if n}
+        return {url: ratio_bloc.get(bloc_ign(url), defaut) for url in points}
 
     def _tailles(self, urls):
         if not urls:

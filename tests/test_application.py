@@ -131,3 +131,33 @@ def test_relance_partielle_progression(app, tmp_path):
     e = app.etat()
     assert list(e["dalles"]) == [fichiers[0]]
     assert e["attendu"] == e["recus"] == 1000
+
+
+def test_estimation_par_bloc(tmp_path):
+    """Octets par point calés bloc par bloc (JP ≈ 6,6, JQ ≈ 5 : mesuré sur la D84 le 2026-11-29)."""
+    from telechargeur.application import bloc_ign
+    tailles = {"JP": 66, "JQ": 50}          # octets pour 10 points
+
+    class Tete:
+        def __init__(self, n):
+            self.headers = {"Content-Length": str(n)}
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            pass
+
+    def ouvrir_tete(req, timeout=None):
+        return Tete(tailles["JP" if "_JP_" in req.full_url else "JQ"])
+    app = Application(gp=FausseGeoplateforme(), chemin_reglages=str(tmp_path / "r.json"), ouvrir=ouvrir_tete)
+    jp = ["https://ign.test/NUALHD_LAMB93_JP_2025-04-09/%s" % nom_ign("06%02d-6284" % i) for i in range(5)]
+    jq = ["https://ign.test/NUALHD_LAMB93_JQ_2025-03-14/%s" % nom_ign("06%02d-6266" % i) for i in range(3)]
+    assert bloc_ign(jp[0]) == "NUALHD_LAMB93_JP_2025-04-09"
+    ratios = app._octets_par_point({u: 10 for u in jp + jq})
+    assert all(ratios[u] == pytest.approx(6.6) for u in jp)
+    assert all(ratios[u] == pytest.approx(5.0) for u in jq)
+    # au plus « maximum » requêtes : un bloc non mesuré prend la moyenne des blocs mesurés
+    ratios = app._octets_par_point({u: 10 for u in jp + jq}, maximum=2)
+    assert all(ratios[u] == pytest.approx(6.6) for u in jq)
+    assert app._octets_par_point({}) == {}

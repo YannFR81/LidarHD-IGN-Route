@@ -1,5 +1,13 @@
 # Notes de suivi
 
+## 2026-11-29 (13:30) — Claude — taille estimée calée bloc par bloc
+- `application._octets_par_point` : octets par point mesurés par bloc IGN (dossier de l'URL, `bloc_ign`), 2 dalles
+  par bloc, une requête HEAD à la fois, 10 au plus ; bloc non mesuré → moyenne des blocs mesurés, sinon 6,5.
+- **Vérifié sur la D84 entière** (86 dalles manquantes, tailles réelles demandées au serveur) : estimé 9,6 Go pour
+  9,9 Go réels (−2,8 %) ; bloc JP −1,3 %, bloc JQ −5,6 % ; une dalle isolée peut s'écarter d'environ 16 %.
+  Avant : +9 % sur le total, −17 % sur la dalle 0616-6284. 84 tests OK, `.exe` refabriqué.
+
+
 ## 2026-11-29 (13:05) — Claude — premier vrai téléchargement (accord YannFR81)
 - Relecture Antigravity #140 : bouton « Ouvrir un tronçon… » validé (ce2a7ac).
 - **Essai réel** (moteur du programme, sans fenêtre) : D84 entière à 300 m, une seule dalle manquante choisie,
