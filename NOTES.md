@@ -14,7 +14,15 @@
   ouverture, résumé (4 dalles présentes), aperçu axe + corridor + grille, export DXF de l'axe, puis **découpage
   complet ok en 83 s** (axe 1 537 m, 7 632 806 points, 22,5 pts/m², 16 fichiers de 500 000 points, MNT, courbes,
   DXF, rapport ; sorties dans un dossier temporaire supprimé). 84 tests OK.
-- **Non vérifié :** la nouvelle fenêtre dans le vrai QGIS (`qgis.utils.reloadPlugin('lidarhd_ign_route')`).
+- **Vérifié dans le vrai QGIS de YannFR81** (21 h 37, à sa demande, fenêtre déjà ouverte, rien relancé) : rechargement
+  par la console, onglet « Tronçon », « Ouvrir un tronçon… » (boîte ouverte directement sur `D:\LidarHD	roncons`),
+  résumé D81 (4 dalles présentes), « Voir le tronçon et ses dalles » (3 couches d'aperçu), puis « Lancer » avec ses
+  réglages (nuage seul, classes 2 + 66 + 17, CC44) : **terminé en 55 s, axe 1 537 m, corridor 33,9 ha,
+  7 632 806 points (22,5/m²)**, sorties `D:\LidarHD\sorties\D81_clics_20261129-2137\`, couches ajoutées au projet.
+- Relecture Antigravity #144 du cahier v0.4 reçue (à intégrer) : recalculer la zone CC quand le tronçon change
+  (sauf choix explicite de Lambert 93) ; liste des départements embarquée + WFS seulement sur « Rafraîchir » ;
+  IGN78 détecté par le nom des dalles (aussi en mode « Mon axe ») ; dalles non publiées = absentes du WFS
+  `metadata` (vérifié : comparer à la grille théorique, déjà fait par `dalles_proches`).
 
 
 ## 2026-11-29 (soir) — Claude — France métropolitaine : cahier des charges v0.4 (à valider)
