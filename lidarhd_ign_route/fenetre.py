@@ -8,16 +8,13 @@ from qgis.core import (
 from qgis.gui import QgsFileWidget, QgsMapLayerComboBox
 from qgis.PyQt.QtCore import Qt
 from qgis.PyQt.QtWidgets import (
-    QApplication, QCheckBox, QComboBox, QCompleter, QDialog, QDialogButtonBox, QDoubleSpinBox, QFileDialog, QFormLayout,
-    QGroupBox,
-    QHBoxLayout, QLabel, QMessageBox, QProgressBar, QPushButton, QStackedWidget, QTabWidget, QVBoxLayout, QWidget,
+    QApplication, QCheckBox, QComboBox, QDialog, QDialogButtonBox, QDoubleSpinBox, QFileDialog, QFormLayout, QGroupBox,
+    QHBoxLayout, QLabel, QMessageBox, QProgressBar, QPushButton, QRadioButton, QTabWidget, QVBoxLayout, QWidget,
 )
 
 from .compat import enum, fetch_qgis, filtre_couches_lignes
-from .departements import DEPARTEMENTS
 from .fonds import FONDS, ajouter_fond
-from .geoplateforme import ErreurGeoplateforme, Geoplateforme, libelle_pr
-from .outil_carte import OutilDeuxPoints
+from .geoplateforme import ErreurGeoplateforme, Geoplateforme
 from .parametres import CLASSES, CLASSES_DEFAUT, LARGEUR_MAX, LARGEUR_MIN, MODES, SCR, Parametres
 
 CLE = "lidarhd_ign_route/"
@@ -38,17 +35,13 @@ class FenetreLidarRoute(QDialog):
         super().__init__(parent or iface.mainWindow())
         self.iface = iface
         self.gp = Geoplateforme(fetch_qgis)
-        self.sections = {}          # section → liste de PR (route courante)
-        self.points_clics = []
-        self.scr_clics = ""
-        self.outil = None
-        self.outil_precedent = None
-        self._gest_charge = None
+        self.troncon = None         # fichier de tronçon lu (troncon.lire)
+        self.chemin_troncon = ""
         self.setWindowTitle("LiDAR HD IGN Route")
         self.setMinimumWidth(520)
 
         onglets = QTabWidget()
-        onglets.addTab(self._onglet_route(), "Route")
+        onglets.addTab(self._onglet_route(), "Tronçon")
         onglets.addTab(self._onglet_corridor(), "Corridor et points")
         onglets.addTab(self._onglet_sorties(), "Sources et sorties")
 
@@ -83,45 +76,47 @@ class FenetreLidarRoute(QDialog):
 
     # ------------------------------------------------------------------ construction
     def _onglet_route(self):
+        """Tronçon à découper : fichier du programme de téléchargement, ou axe d'une couche du projet.
+
+        Le choix du département, de la route et de la délimitation se fait dans le programme de téléchargement
+        (cahier des charges §14) : l'extension ne fait que découper les dalles déjà téléchargées.
+        """
         w = QWidget()
-        form = QFormLayout(w)
+        v = QVBoxLayout(w)
 
-        bt_troncon = QPushButton("Ouvrir un tronçon…")
-        bt_troncon.setToolTip("Reprendre les choix (route, délimitation) d’un fichier de tronçon écrit par le "
-                              "programme de téléchargement, et vérifier que ses dalles sont dans le dossier")
-        bt_troncon.clicked.connect(lambda: self.ouvrir_troncon())
-        form.addRow("Tronçon téléchargé", bt_troncon)
-
-        self.cb_dep = QComboBox()
-        self.cb_dep.setEditable(True)
-        for code, nom in DEPARTEMENTS:
-            self.cb_dep.addItem("%s — %s" % (code, nom), nom)
-        self.cb_dep.activated.connect(self.charger_routes)
-        self.cb_dep.lineEdit().editingFinished.connect(self.charger_routes)
-        form.addRow("Département", self.cb_dep)
-
+        g = QGroupBox("Tronçon à découper")
+        f = QFormLayout(g)
+        self.rb_troncon = QRadioButton("Fichier de tronçon du programme de téléchargement")
+        self.rb_axe = QRadioButton("Mon axe (couche ligne du projet, ex. export COVADIS)")
+        self.rb_troncon.setChecked(True)
+        f.addRow(self.rb_troncon)
         ligne = QHBoxLayout()
-        self.cb_route = QComboBox()
-        self.cb_route.setEditable(True)   # liste cherchable : taper « 84 » propose D84, D84A, D184…
-        self.cb_route.setInsertPolicy(enum(QComboBox, "InsertPolicy", "NoInsert"))
-        self.cb_route.lineEdit().setPlaceholderText("Taper un numéro pour filtrer (ex. 84)")
-        completer = self.cb_route.completer()
-        completer.setFilterMode(enum(Qt, "MatchFlag", "MatchContains"))
-        completer.setCompletionMode(enum(QCompleter, "CompletionMode", "PopupCompletion"))
-        completer.setCaseSensitivity(enum(Qt, "CaseSensitivity", "CaseInsensitive"))
-        self.cb_route.setMaxVisibleItems(20)
-        self.cb_route.setToolTip("Toutes les routes départementales du département choisi")
-        self.cb_route.currentIndexChanged.connect(self._route_changee)
-        self.lab_nb_routes = QLabel()
-        bt = QPushButton("↻")
-        bt.setToolTip("Recharger la liste des routes depuis la Géoplateforme")
-        bt.setFixedWidth(32)
-        bt.clicked.connect(lambda: self.charger_routes(forcer=True))
-        ligne.addWidget(self.cb_route, 1)
-        ligne.addWidget(self.lab_nb_routes)
-        ligne.addWidget(bt)
-        form.addRow("Route", ligne)
+        bt_troncon = QPushButton("Ouvrir un tronçon…")
+        bt_troncon.setToolTip("Fichier .json écrit par le programme de téléchargement (dossier « troncons » du "
+                              "dossier des dalles) : route, délimitation et dalles téléchargées")
+        bt_troncon.clicked.connect(lambda: self.ouvrir_troncon())
+        ligne.addWidget(bt_troncon)
+        ligne.addStretch()
+        f.addRow(ligne)
+        self.lab_troncon = QLabel("Aucun tronçon ouvert. Choisis la route et télécharge ses dalles avec le "
+                                  "programme de téléchargement, puis ouvre ici son fichier de tronçon.")
+        self.lab_troncon.setWordWrap(True)
+        f.addRow(self.lab_troncon)
+        f.addRow(self.rb_axe)
+        self.cb_couche = QgsMapLayerComboBox()
+        self.cb_couche.setFilters(filtre_couches_lignes())
+        self.cb_couche.setAllowEmptyLayer(True)
+        f.addRow("Couche de l’axe", self.cb_couche)
+        note = QLabel("Si des entités sont sélectionnées, seules celles-ci sont utilisées. Les dalles doivent "
+                      "déjà être dans le dossier des dalles ; s’il en manque, leurs liens sont écrits pour le "
+                      "programme de téléchargement.")
+        note.setWordWrap(True)
+        f.addRow(note)
+        self.rb_troncon.toggled.connect(self._source_changee)
+        v.addWidget(g)
 
+        g = QGroupBox("Carte")
+        f = QFormLayout(g)
         ligne = QHBoxLayout()
         self.cb_fond = QComboBox()
         for cle, (nom, _uri, _f) in FONDS.items():
@@ -129,102 +124,17 @@ class FenetreLidarRoute(QDialog):
         bt_fond = QPushButton("Ajouter")
         bt_fond.setToolTip("Ajoute ce fond de carte sous les couches du projet, pour se repérer")
         bt_fond.clicked.connect(self._ajouter_fond)
-        bt_zoom = QPushButton("Zoomer sur la route")
-        bt_zoom.clicked.connect(self._zoomer_route)
         ligne.addWidget(self.cb_fond, 1)
         ligne.addWidget(bt_fond)
-        ligne.addWidget(bt_zoom)
-        form.addRow("Fond de carte", ligne)
-        bt_dalles = QPushButton("Dalles de la route (vert : disponibles, rouge : à télécharger)")
-        bt_dalles.setToolTip("Dalles LiDAR HD de 1 km qui recoupent le corridor sur toute la route choisie "
-                             "(largeur de l’onglet Corridor), comparées au dossier des dalles locales ; "
-                             "les liens des dalles à télécharger sont écrits dans le dossier de sortie.")
-        bt_dalles.clicked.connect(self._afficher_dalles)
-        form.addRow("", bt_dalles)
-
-        self.cb_mode = QComboBox()
-        for cle, texte in MODES.items():
-            self.cb_mode.addItem(texte, cle)
-        self.cb_mode.currentIndexChanged.connect(self._mode_change)
-        form.addRow("Délimitation", self.cb_mode)
-
-        self.pile = QStackedWidget()
-        self.pages = {}
-        for cle in MODES:
-            page = getattr(self, "_page_" + cle)()
-            self.pages[cle] = self.pile.addWidget(page)
-        form.addRow(self.pile)
-        return w
-
-    def _page_entiere(self):
-        lab = QLabel("Toute la route dans le département choisi.")
-        lab.setWordWrap(True)
-        lab.setAlignment(enum(Qt, "AlignmentFlag", "AlignTop") | enum(Qt, "AlignmentFlag", "AlignLeft"))
-        return lab
-
-    def _page_communes(self):
-        w = QWidget()
-        f = QFormLayout(w)
-        f.setContentsMargins(0, 0, 0, 0)
-        self.cb_com_debut = QComboBox()
-        self.cb_com_fin = QComboBox()
-        f.addRow("Commune de début", self.cb_com_debut)
-        f.addRow("Commune de fin", self.cb_com_fin)
-        note = QLabel("Communes touchées par la route (ordre alphabétique) ; l’axe est coupé à leurs limites.")
-        note.setWordWrap(True)
-        f.addRow(note)
-        return w
-
-    def _page_pr(self):
-        w = QWidget()
-        f = QFormLayout(w)
-        f.setContentsMargins(0, 0, 0, 0)
-        self.cb_sec_debut, self.cb_pr_debut, self.sp_abs_debut = self._ligne_pr(f, "Début")
-        self.cb_sec_fin, self.cb_pr_fin, self.sp_abs_fin = self._ligne_pr(f, "Fin")
-        note = QLabel("PR de la BD TOPO fournis par le Département. Un PR se désigne avec sa section : "
-                      "la numérotation repart à chaque section.")
-        note.setWordWrap(True)
-        f.addRow(note)
-        return w
-
-    def _ligne_pr(self, form, titre):
-        sec = QComboBox()
-        pr = QComboBox()
-        absc = _spin(0, 100000, 0, 10, 0, " m")
-        absc.setPrefix("+ ")
-        sec.currentIndexChanged.connect(lambda _i, s=sec, p=pr: self._remplir_pr(s, p))
-        ligne = QHBoxLayout()
-        ligne.addWidget(pr, 1)
-        ligne.addWidget(absc)
-        form.addRow("%s : section" % titre, sec)
-        form.addRow("%s : PR" % titre, ligne)
-        return sec, pr, absc
-
-    def _page_clics(self):
-        w = QWidget()
-        v = QVBoxLayout(w)
-        v.setContentsMargins(0, 0, 0, 0)
-        bt = QPushButton("Cliquer le début puis la fin sur la carte…")
-        bt.clicked.connect(self._demarrer_clics)
-        self.lab_clics = QLabel("Aucun point.")
-        self.lab_clics.setWordWrap(True)
-        v.addWidget(bt)
-        v.addWidget(self.lab_clics)
-        v.addStretch()   # contenu en haut de la page
-        return w
-
-    def _page_axe(self):
-        w = QWidget()
-        f = QFormLayout(w)
-        f.setContentsMargins(0, 0, 0, 0)
-        self.cb_couche = QgsMapLayerComboBox()
-        self.cb_couche.setFilters(filtre_couches_lignes())
-        self.cb_couche.setAllowEmptyLayer(True)
-        f.addRow("Couche de l’axe", self.cb_couche)
-        note = QLabel("Polyligne exportée de COVADIS (DXF, SHP, GPKG) ou toute couche ligne du projet ; "
-                      "si des entités sont sélectionnées, seules celles-ci sont utilisées.")
-        note.setWordWrap(True)
-        f.addRow(note)
+        f.addRow("Fond de carte", ligne)
+        bt_voir = QPushButton("Voir le tronçon et ses dalles sur la carte")
+        bt_voir.setToolTip("Axe (rouge), corridor et grille des dalles du tronçon (vert : dans le dossier, "
+                           "rouge : à télécharger)")
+        bt_voir.clicked.connect(self.voir_troncon)
+        f.addRow(bt_voir)
+        v.addWidget(g)
+        v.addStretch()
+        self._source_changee()
         return w
 
     def _onglet_corridor(self):
@@ -381,86 +291,9 @@ class FenetreLidarRoute(QDialog):
         finally:
             QApplication.restoreOverrideCursor()
 
-    def gestionnaire(self):
-        i = self.cb_dep.currentIndex()
-        texte = self.cb_dep.currentText().strip()
-        if i >= 0 and self.cb_dep.itemText(i) == texte:
-            return self.cb_dep.itemData(i)
-        return texte.split("—")[-1].strip()   # saisie libre
-
-    def charger_routes(self, *_args, forcer=False):
-        gest = self.gestionnaire()
-        if not gest:
-            return
-        if not forcer and gest == self._gest_charge and self.cb_route.count():
-            return   # même département (ex. perte de focus) : on garde les listes déjà chargées
-        if forcer:
-            self.gp._cache.clear()
-        precedente = self.cb_route.currentText() or QgsSettings().value(CLE + "route", "")
-        routes = self._attente(self.gp.routes, gest)
-        self.cb_route.blockSignals(True)
-        self.cb_route.clear()
-        for r in routes or []:
-            self.cb_route.addItem(r["numero"], r["cleabs"])
-        i = self.cb_route.findText(precedente)
-        self.cb_route.setCurrentIndex(i if i >= 0 else 0)
-        self.cb_route.blockSignals(False)
-        self.lab_nb_routes.setText("%d RD" % len(routes or []))
-        self._gest_charge = gest if routes else None
-        if routes is not None:
-            self._info("%d routes départementales pour %s." % (len(routes), gest) if routes
-                       else "Aucune route départementale trouvée pour « %s »." % gest, erreur=not routes)
-        self._route_changee()
-
-    def route_choisie(self):
-        """Numéro saisi s'il figure dans la liste (insensible à la casse : « d84 » → « D84 »), sinon ''."""
-        texte = self.cb_route.currentText().strip()
-        i = self.cb_route.findText(texte, enum(Qt, "MatchFlag", "MatchFixedString"))
-        return self.cb_route.itemText(i) if i >= 0 else ""
-
-    def _route_changee(self, *_args):
-        self.sections = {}
-        for cb in (self.cb_com_debut, self.cb_com_fin, self.cb_sec_debut, self.cb_sec_fin,
-                   self.cb_pr_debut, self.cb_pr_fin):
-            cb.clear()
-        self._charger_selon_mode()
-
-    def _mode_change(self, *_args):
-        self.pile.setCurrentIndex(self.pages[self.cb_mode.currentData()])
-        self._charger_selon_mode()
-
-    def _charger_selon_mode(self):
-        route, gest, mode = self.route_choisie(), self.gestionnaire(), self.cb_mode.currentData()
-        if not route:
-            return
-        if mode == "communes" and self.cb_com_debut.count() == 0:
-            communes = self._attente(self.gp.communes_traversees, route, gest) or []
-            for cb in (self.cb_com_debut, self.cb_com_fin):
-                for code, nom in communes:
-                    cb.addItem("%s (%s)" % (nom, code), code)
-            if communes:
-                self.cb_com_fin.setCurrentIndex(len(communes) - 1)
-        if mode == "pr" and self.cb_sec_debut.count() == 0:
-            self.sections = self._attente(self.gp.sections_pr, route, gest) or {}
-            for cb in (self.cb_sec_debut, self.cb_sec_fin):
-                cb.blockSignals(True)
-                cb.addItems(list(self.sections))
-                cb.blockSignals(False)
-            if self.sections:
-                self.cb_sec_fin.setCurrentIndex(len(self.sections) - 1)
-                self._remplir_pr(self.cb_sec_debut, self.cb_pr_debut)
-                self._remplir_pr(self.cb_sec_fin, self.cb_pr_fin, dernier=True)
-            elif route:
-                self._info("Pas de PR dans la BD TOPO pour %s (%s)." % (route, gest), erreur=True)
-
-    def _remplir_pr(self, cb_sec, cb_pr, dernier=False):
-        cb_pr.clear()
-        for pr in self.sections.get(cb_sec.currentText(), []):
-            if pr["type"] in ("DS", "FS"):
-                continue
-            cb_pr.addItem(libelle_pr(pr), pr["libelle"])
-        if dernier and cb_pr.count():
-            cb_pr.setCurrentIndex(cb_pr.count() - 1)
+    def _source_changee(self, *_args):
+        self.cb_couche.setEnabled(self.rb_axe.isChecked())
+        self.lab_troncon.setEnabled(self.rb_troncon.isChecked())
 
     def _ajouter_fond(self):
         cle = self.cb_fond.currentData()
@@ -470,150 +303,10 @@ class FenetreLidarRoute(QDialog):
             self._info("Fond « %s » ajouté sous les couches du projet." % FONDS[cle][0])
             QgsSettings().setValue(CLE + "fond", cle)
 
-    def _zoomer_route(self):
-        """Cadre la carte sur la route choisie (tronçons BD TOPO), dans le SCR de la carte."""
-        route, gest = self.route_choisie(), self.gestionnaire()
-        if not route:
-            self._info("Choisis d’abord une route.", erreur=True)
-            return
-        tron = self._attente(self.gp.troncons, route, gest)
-        if not tron:
-            return
-        from .moteur import _coords   # LineString ou MultiLineString (relecture Antigravity #118)
-        xs, ys = [], []
-        for t in tron:
-            for ligne in _coords(t["geom"]):
-                for x, y in ligne:
-                    xs.append(x)
-                    ys.append(y)
-        if not xs:
-            return
-        self._afficher_trace(route, gest, tron)
-        canvas = self.iface.mapCanvas()
-        tr = QgsCoordinateTransform(QgsCoordinateReferenceSystem("EPSG:2154"),
-                                    canvas.mapSettings().destinationCrs(), QgsProject.instance())
-        emprise = tr.transformBoundingBox(QgsRectangle(min(xs), min(ys), max(xs), max(ys)))
-        emprise.scale(1.1)
-        canvas.setExtent(emprise)
-        canvas.refresh()
-        self._info("Carte cadrée sur la %s (%s), tracé en rouge." % (route, gest))
-
-    def _afficher_dalles(self):
-        """Dalles qui recoupent le corridor de toute la route choisie (même hors de l'écran)."""
-        from . import couche_dalles
-        from .dalles import ecrire_liens, emprise_dalle
-        from .moteur import _coords, corridor
-        route, gest = self.route_choisie(), self.gestionnaire()
-        if not route:
-            self._info("Choisis d’abord une route.", erreur=True)
-            return
-        tron = self._attente(self.gp.troncons, route, gest)
-        if not tron:
-            return
-        lignes = [l for t in tron for l in _coords(t["geom"])]
-        largeur = max(self.sp_gauche.value(), self.sp_droite.value()) if self.ck_asym.isChecked() else self.sp_largeur.value()
-        QApplication.setOverrideCursor(enum(Qt, "CursorShape", "WaitCursor"))
-        try:
-            poly = corridor(lignes, largeur, largeur)
-            bb = poly.boundingBox()
-            candidates = self.gp.dalles((bb.xMinimum(), bb.yMinimum(), bb.xMaximum(), bb.yMaximum()))
-            dalles = [d for d in candidates
-                      if poly.intersects(QgsRectangle(*emprise_dalle(d["coordonnees_nw"])))]
-        except ErreurGeoplateforme as e:
-            self._info(str(e), erreur=True)
-            return
-        finally:
-            QApplication.restoreOverrideCursor()
-        nom = "Dalles LiDAR HD — %s (%s), corridor %g m" % (route, gest, largeur)
-        couche, nb_ok, nb_manque = couche_dalles.construire(dalles, self.fw_dalles.filePath(), nom)
-        couche_dalles.afficher(couche)
-        self._afficher_trace(route, gest, tron)
-        texte = "%s : %d dalle(s) disponible(s) dans le dossier, %d à télécharger." % (route, nb_ok, nb_manque)
-        sortie = self.fw_sortie.filePath()
-        if nb_manque and sortie:
-            os.makedirs(sortie, exist_ok=True)
-            presentes = {f["dalle"] for f in couche.getFeatures() if f["statut"] == couche_dalles.LOCALE}
-            chemin = os.path.join(sortie, "liens_dalles_%s_%s.txt" % (route, gest.replace(" ", "_")))
-            ecrire_liens([d for d in dalles if d["coordonnees_nw"] not in presentes], chemin)
-            texte += "\nLiens des dalles à télécharger : %s" % chemin
-        elif nb_manque:
-            texte += "\nChoisis un dossier de sortie (onglet Sources et sorties) pour y écrire leurs liens."
-        self._info(texte)
-
-    def _afficher_trace(self, route, gest, tron):
-        """Couche temporaire du tracé BD TOPO (rouge, au-dessus), remplacée à chaque zoom."""
-        from qgis.core import (QgsFeature, QgsGeometry, QgsLineSymbol, QgsPointXY, QgsSingleSymbolRenderer,
-                               QgsVectorLayer)
-        from .moteur import _coords
-        projet = QgsProject.instance()
-        for c in list(projet.mapLayers().values()):
-            if c.customProperty("lidarhd_ign_route/trace"):
-                projet.removeMapLayer(c)
-        couche = QgsVectorLayer("LineString?crs=EPSG:2154", "trace", "memory")
-        couche.setCustomProperty("lidarhd_ign_route/trace", True)
-        entites = []
-        for t in tron:
-            for coords in _coords(t["geom"]):
-                if len(coords) >= 2:
-                    f = QgsFeature()
-                    f.setGeometry(QgsGeometry.fromPolylineXY([QgsPointXY(x, y) for x, y in coords]))
-                    entites.append(f)
-        couche.dataProvider().addFeatures(entites)
-        couche.setRenderer(QgsSingleSymbolRenderer(QgsLineSymbol.createSimple(
-            {"line_color": "220,30,30,220", "line_width": "1.2"})))
-        couche.setName("Tracé %s (%s) — BD TOPO" % (route, gest))
-        projet.addMapLayer(couche, False)
-        projet.layerTreeRoot().insertLayer(0, couche)
-
-    def _effacer_marques(self):
-        if self.outil:
-            self.outil.nettoyer()
-
-    def reject(self):
-        self._effacer_marques()
-        super().reject()
-
-    def closeEvent(self, event):
-        self._effacer_marques()
-        super().closeEvent(event)
-
-    def _demarrer_clics(self):
-        canvas = self.iface.mapCanvas()
-        self._effacer_marques()
-        self.outil = OutilDeuxPoints(canvas)
-        self.outil.termine.connect(self._clics_termines)
-        self.outil.annule.connect(self._clics_annules)
-        self.outil_precedent = canvas.mapTool()
-        canvas.setMapTool(self.outil)
-        self.iface.messageBar().pushInfo("LiDAR HD IGN Route", "Clique le début puis la fin du tronçon (Échap pour annuler).")
-        self.hide()
-
-    def _fin_clics(self):
-        canvas = self.iface.mapCanvas()
-        if self.outil_precedent is not None:
-            canvas.setMapTool(self.outil_precedent)
-        else:
-            canvas.unsetMapTool(self.outil)
-        self.show()
-        self.raise_()
-
-    def _clics_termines(self, points):
-        self.points_clics = [(p.x(), p.y()) for p in points]
-        self.scr_clics = self.iface.mapCanvas().mapSettings().destinationCrs().authid()
-        self.lab_clics.setText("Début : %.1f ; %.1f\nFin : %.1f ; %.1f\n(%s)" % (
-            self.points_clics[0] + self.points_clics[1] + (self.scr_clics,)))
-        self._fin_clics()
-
-    def _clics_annules(self):
-        if self.outil:
-            self.outil.nettoyer()
-        self._fin_clics()
-
-    # ------------------------------------------------------------------ fichier de tronçon (§12)
-    def ouvrir_troncon(self, chemin=None):
-        """Remplit la fenêtre avec les choix d'un fichier de tronçon (programme de téléchargement)."""
+    # ------------------------------------------------------------------ fichier de tronçon (§12, §14)
+    def ouvrir_troncon(self, chemin=None, silencieux=False):
+        """Lit un fichier de tronçon du programme de téléchargement ; renvoie True s'il est utilisable."""
         from . import troncon as T
-        from .dalles import dalles_locales
         if not chemin:
             base = self.fw_dalles.filePath()
             depart = QgsSettings().value(CLE + "dossier_troncons", "") or (
@@ -625,102 +318,152 @@ class FenetreLidarRoute(QDialog):
         try:
             d = T.lire(chemin)
         except T.ErreurTroncon as e:
-            self._info(str(e), erreur=True)
+            if not silencieux:
+                self._info(str(e), erreur=True)
             return False
-        QgsSettings().setValue(CLE + "dossier_troncons", os.path.dirname(chemin))
+        self.troncon, self.chemin_troncon = d, chemin
+        s = QgsSettings()
+        s.setValue(CLE + "dossier_troncons", os.path.dirname(chemin))
+        s.setValue(CLE + "troncon", chemin)
         v = T.valeurs_parametres(d)
-
-        # département et route (sans recharger les listes de la délimitation entre-temps)
-        i = self.cb_dep.findData(v["gestionnaire"])
-        if i >= 0:
-            self.cb_dep.setCurrentIndex(i)
-        else:
-            self.cb_dep.setEditText(v["gestionnaire"])
-        self.cb_route.blockSignals(True)
-        self.charger_routes()
-        self.cb_route.blockSignals(True)
-        i = self.cb_route.findText(v["route"])
-        if i < 0:
-            self.cb_route.blockSignals(False)
-            self._info("La route %s (%s) du tronçon n’est pas dans la liste de la Géoplateforme."
-                       % (v["route"], v["gestionnaire"]), erreur=True)
-            return False
-        self.cb_route.setCurrentIndex(i)
-        self.cb_route.blockSignals(False)
-        self.cb_mode.blockSignals(True)
-        self.cb_mode.setCurrentIndex(max(self.cb_mode.findData(v["mode"]), 0))
-        self.cb_mode.blockSignals(False)
-        self.pile.setCurrentIndex(self.pages[self.cb_mode.currentData()])
-        self._route_changee()          # recharge communes ou PR selon le mode
-
-        mode = v["mode"]
-        if mode == "communes":
-            for cb, code in ((self.cb_com_debut, v.get("commune_debut")), (self.cb_com_fin, v.get("commune_fin"))):
-                j = cb.findData(code)
-                if j >= 0:
-                    cb.setCurrentIndex(j)
-        elif mode == "pr":
-            for cb_sec, cb_pr, sp, cote in ((self.cb_sec_debut, self.cb_pr_debut, self.sp_abs_debut, "debut"),
-                                            (self.cb_sec_fin, self.cb_pr_fin, self.sp_abs_fin, "fin")):
-                j = cb_sec.findText(v.get("section_" + cote, ""))
-                if j >= 0:
-                    cb_sec.setCurrentIndex(j)
-                    self._remplir_pr(cb_sec, cb_pr)
-                j = cb_pr.findData(str(v.get("pr_" + cote, "")))
-                if j >= 0:
-                    cb_pr.setCurrentIndex(j)
-                sp.setValue(float(v.get("abscisse_" + cote, 0)))
-        elif mode == "clics":
-            self.points_clics = list(v.get("points_clics") or [])
-            self.scr_clics = v.get("scr_clics") or "EPSG:2154"
-            if len(self.points_clics) == 2:
-                self.lab_clics.setText("Début : %.1f ; %.1f\nFin : %.1f ; %.1f\n(%s, fichier de tronçon)" % (
-                    self.points_clics[0] + self.points_clics[1] + (self.scr_clics,)))
         if "marge_extremites" in v:
             self.sp_marge.setValue(v["marge_extremites"])
+        if not self.fw_dalles.filePath() and d.get("dossier_dalles"):
+            self.fw_dalles.setFilePath(d["dossier_dalles"])
+        self.rb_troncon.setChecked(True)
+        texte, alerte = self._resume_troncon()
+        if not silencieux:
+            self._info(texte, erreur=alerte)
+        return True
 
-        # dossier des dalles et contrôle de présence
+    def _resume_troncon(self):
+        """Texte du tronçon ouvert (route, délimitation, dalles présentes) et vrai s'il y a un problème."""
+        from .dalles import dalles_locales
+        d = self.troncon
+        if not d:
+            return "", False
+        par = d["parametres"]
+        lib = d.get("libelles") or {}
+        mode = par.get("mode")
+        if mode == "pr":
+            delim = "%s PR %s + %g → %s PR %s + %g" % (par.get("section_debut"), par.get("pr_debut"),
+                                                     float(par.get("abscisse_debut") or 0), par.get("section_fin"),
+                                                     par.get("pr_fin"), float(par.get("abscisse_fin") or 0))
+        elif mode == "communes":
+            delim = "de %s à %s" % (lib.get("commune_debut") or par.get("commune_debut"),
+                                    lib.get("commune_fin") or par.get("commune_fin"))
+        else:
+            delim = MODES.get(mode, mode).lower()
         dossier = self.fw_dalles.filePath() or d.get("dossier_dalles", "")
-        if not self.fw_dalles.filePath() and dossier:
-            self.fw_dalles.setFilePath(dossier)
-        locales = dalles_locales(dossier)
         attendues = d.get("dalles") or []
+        locales = dalles_locales(dossier)
         manquantes = [n for n in attendues if n not in locales]
         largeur_t = float(d.get("largeur_telechargement") or 0)
-        largeur = max(self.sp_gauche.value(), self.sp_droite.value()) if self.ck_asym.isChecked() \
-            else self.sp_largeur.value()
-        lignes = ["Tronçon ouvert : %s (%s) — %s." % (v["route"], v["gestionnaire"], MODES.get(mode, mode))]
+        largeur = self._largeur_max()
+        lignes = ["%s (%s) — %s" % (par.get("route"), par.get("gestionnaire"), delim),
+                  "Téléchargé le %s, %g m de chaque côté de l’axe ; fichier : %s"
+                  % (d.get("date", "?"), largeur_t, os.path.basename(self.chemin_troncon))]
         if manquantes:
-            lignes.append("%d dalle(s) du tronçon absente(s) de %s : %s%s. Relance le programme de téléchargement."
-                          % (len(manquantes), dossier, ", ".join(manquantes[:8]), "…" if len(manquantes) > 8 else ""))
-        else:
+            lignes.append("%d dalle(s) sur %d absente(s) de %s : %s%s. Relance le programme de téléchargement."
+                          % (len(manquantes), len(attendues), dossier, ", ".join(manquantes[:8]),
+                             "…" if len(manquantes) > 8 else ""))
+        elif attendues:
             lignes.append(("La dalle du tronçon est dans %s." % dossier) if len(attendues) == 1 else
                           "Les %d dalles du tronçon sont dans %s." % (len(attendues), dossier))
-        if largeur_t and largeur > largeur_t:
+        trop_large = bool(largeur_t) and largeur > largeur_t
+        if trop_large:
             lignes.append("Attention : corridor de %g m, plus large que les %g m téléchargés : des dalles "
                           "pourront manquer." % (largeur, largeur_t))
-        self._info("\n".join(lignes), erreur=bool(manquantes) or (largeur_t and largeur > largeur_t))
-        return True
+        texte = "\n".join(lignes)
+        self.lab_troncon.setText(texte)
+        return "Tronçon ouvert : " + texte, bool(manquantes) or trop_large
+
+    def _largeur_max(self):
+        if self.ck_asym.isChecked():
+            return max(self.sp_gauche.value(), self.sp_droite.value())
+        return self.sp_largeur.value()
+
+    def voir_troncon(self):
+        """Dessine l'axe, le corridor et la grille des dalles du tronçon choisi, et cadre la carte dessus."""
+        from qgis.core import QgsFeature, QgsFillSymbol, QgsLineSymbol, QgsSingleSymbolRenderer, QgsVectorLayer
+        from . import couche_dalles
+        from .axe import ErreurAxe
+        from .dalles import blocs, dalles_proches
+        from .moteur import ErreurMoteur, construire_axe, corridor, ligne_qgs, preparer_entrees
+        if self.rb_troncon.isChecked() and not self.troncon:
+            self._info("Ouvre d’abord un fichier de tronçon (ou choisis « Mon axe »).", erreur=True)
+            return
+        p = self.lire_parametres()
+        QApplication.setOverrideCursor(enum(Qt, "CursorShape", "WaitCursor"))
+        try:
+            alertes = []
+            lignes = construire_axe(p, self.gp, preparer_entrees(p), alertes)
+            poly = corridor(lignes, p.largeur_gauche, p.largeur_droite)
+            noms = dalles_proches(lignes, max(p.largeur_gauche, p.largeur_droite))
+            meta = []
+            for bb, membres in blocs(noms):
+                meta += [m for m in self.gp.dalles(bb) if m["coordonnees_nw"] in membres]
+        except (ErreurMoteur, ErreurAxe, ErreurGeoplateforme) as e:
+            self._info(str(e), erreur=True)
+            return
+        finally:
+            QApplication.restoreOverrideCursor()
+        projet = QgsProject.instance()
+        for c in list(projet.mapLayers().values()):
+            if c.customProperty("lidarhd_ign_route/trace"):
+                projet.removeMapLayer(c)
+        titre = p.route or "mon axe"
+        couche_c = QgsVectorLayer("Polygon?crs=EPSG:2154", "Corridor %s (aperçu)" % titre, "memory")
+        fc = QgsFeature()
+        fc.setGeometry(poly)
+        couche_c.dataProvider().addFeatures([fc])
+        couche_c.setRenderer(QgsSingleSymbolRenderer(QgsFillSymbol.createSimple(
+            {"color": "255,200,0,40", "outline_color": "200,120,0,255", "outline_width": "0.4"})))
+        couche_a = QgsVectorLayer("LineString?crs=EPSG:2154", "Axe %s (aperçu)" % titre, "memory")
+        entites = []
+        for l in lignes:
+            if len(l) >= 2:
+                fa = QgsFeature()
+                fa.setGeometry(ligne_qgs(l))
+                entites.append(fa)
+        couche_a.dataProvider().addFeatures(entites)
+        couche_a.setRenderer(QgsSingleSymbolRenderer(QgsLineSymbol.createSimple(
+            {"line_color": "220,30,30,230", "line_width": "1.2"})))
+        grille, nb_ok, nb_manque = couche_dalles.construire(meta, self.fw_dalles.filePath(),
+                                                            "Dalles LiDAR HD — %s" % titre)
+        couche_dalles.afficher(grille)
+        for c in (couche_c, couche_a):
+            c.setCustomProperty("lidarhd_ign_route/trace", True)
+            projet.addMapLayer(c, False)
+            projet.layerTreeRoot().insertLayer(0, c)
+        canvas = self.iface.mapCanvas()
+        tr = QgsCoordinateTransform(QgsCoordinateReferenceSystem("EPSG:2154"),
+                                    canvas.mapSettings().destinationCrs(), projet)
+        emprise = tr.transformBoundingBox(poly.boundingBox())
+        emprise.scale(1.1)
+        canvas.setExtent(emprise)
+        canvas.refresh()
+        non_publiees = len(noms) - len(meta)
+        texte = "%s : %d dalle(s) dans le dossier, %d à télécharger" % (titre, nb_ok, nb_manque)
+        if non_publiees:
+            texte += ", %d pas encore publiée(s) par l’IGN (zone sans LiDAR HD)" % non_publiees
+        self._info(texte + "." + ("\n• " + "\n• ".join(alertes) if alertes else ""),
+                   erreur=bool(nb_manque or non_publiees))
 
     # ------------------------------------------------------------------ paramètres
     def lire_parametres(self):
+        from . import troncon as T
         asym = self.ck_asym.isChecked()
-        couche = self.cb_couche.currentLayer()
+        if self.rb_axe.isChecked():
+            couche = self.cb_couche.currentLayer()
+            base = {"gestionnaire": "", "route": "", "mode": "axe", "couche_axe": couche.id() if couche else ""}
+        elif self.troncon:
+            base = T.valeurs_parametres(self.troncon)
+            base.pop("marge_extremites", None)          # réglable dans l'onglet Corridor
+        else:
+            base = {"gestionnaire": "", "route": "", "mode": "entiere"}
         return Parametres(
-            gestionnaire=self.gestionnaire(),
-            route=self.route_choisie(),
-            mode=self.cb_mode.currentData(),
-            commune_debut=self.cb_com_debut.currentData() or "",
-            commune_fin=self.cb_com_fin.currentData() or "",
-            section_debut=self.cb_sec_debut.currentText(),
-            pr_debut=self.cb_pr_debut.currentData() or "",
-            abscisse_debut=self.sp_abs_debut.value(),
-            section_fin=self.cb_sec_fin.currentText(),
-            pr_fin=self.cb_pr_fin.currentData() or "",
-            abscisse_fin=self.sp_abs_fin.value(),
-            points_clics=list(self.points_clics),
-            scr_clics=self.scr_clics,
-            couche_axe=couche.id() if couche else "",
+            **base,
             largeur_gauche=self.sp_gauche.value() if asym else self.sp_largeur.value(),
             largeur_droite=self.sp_droite.value() if asym else self.sp_largeur.value(),
             marge_extremites=self.sp_marge.value(),
@@ -739,7 +482,16 @@ class FenetreLidarRoute(QDialog):
             scr_sortie=self.cb_scr.currentData(),
         )
 
+    def _rien_de_choisi(self):
+        if self.rb_troncon.isChecked() and not self.troncon:
+            self._info("Ouvre d’abord un fichier de tronçon (bouton « Ouvrir un tronçon… »), ou choisis "
+                       "« Mon axe ».", erreur=True)
+            return True
+        return False
+
     def lancer(self):
+        if self._rien_de_choisi():
+            return
         p = self.lire_parametres()
         erreurs = p.erreurs()
         if erreurs:
@@ -764,6 +516,8 @@ class FenetreLidarRoute(QDialog):
     def _exporter_axe(self):
         from .axe import ErreurAxe
         from .moteur import ErreurMoteur, exporter_axe_dxf, preparer_entrees
+        if self._rien_de_choisi():
+            return
         p = self.lire_parametres()
         sans_objet = ("dossier des dalles", "classe", "au moins une sortie", "équidistance", "éclaircissement")
         erreurs = [e for e in p.erreurs() if not any(m in e for m in sans_objet)]   # inutiles pour l'axe seul
@@ -839,9 +593,7 @@ class FenetreLidarRoute(QDialog):
     # ------------------------------------------------------------------ réglages mémorisés
     def _sauver(self):
         s = QgsSettings()
-        s.setValue(CLE + "gestionnaire", self.gestionnaire())
-        s.setValue(CLE + "route", self.route_choisie())
-        s.setValue(CLE + "mode", self.cb_mode.currentData())
+        s.setValue(CLE + "source", "axe" if self.rb_axe.isChecked() else "troncon")
         s.setValue(CLE + "largeur", self.sp_largeur.value())
         s.setValue(CLE + "asymetrique", self.ck_asym.isChecked())
         s.setValue(CLE + "largeur_gauche", self.sp_gauche.value())
@@ -865,17 +617,8 @@ class FenetreLidarRoute(QDialog):
 
     def _restaurer(self):
         s = QgsSettings()
-        gest = s.value(CLE + "gestionnaire", "Tarn")
-        i = self.cb_dep.findData(gest)
-        if i >= 0:
-            self.cb_dep.setCurrentIndex(i)
-        else:
-            self.cb_dep.setEditText(gest)
         i = self.cb_fond.findData(s.value(CLE + "fond", "osm"))
         self.cb_fond.setCurrentIndex(max(i, 0))
-        i = self.cb_mode.findData(s.value(CLE + "mode", "entiere"))
-        self.cb_mode.setCurrentIndex(max(i, 0))
-        self.pile.setCurrentIndex(self.pages[self.cb_mode.currentData()])
         f = lambda cle, defaut: float(s.value(CLE + cle, defaut))
         self.sp_largeur.setValue(f("largeur", 100))
         self.ck_asym.setChecked(str(s.value(CLE + "asymetrique", "false")).lower() == "true")
@@ -904,8 +647,9 @@ class FenetreLidarRoute(QDialog):
         self.sp_limite.setValue(f("max_points", 500000))
         self.sp_limite.setEnabled(self.ck_limite.isChecked())
         self.sp_largeur.valueChanged.connect(self._maj_largeurs)
-
-    def showEvent(self, event):
-        super().showEvent(event)
-        if self.cb_route.count() == 0:
-            self.charger_routes()
+        # dernier tronçon ouvert (sans message s'il a été déplacé ou supprimé)
+        dernier = s.value(CLE + "troncon", "")
+        if dernier and os.path.isfile(dernier):
+            self.ouvrir_troncon(dernier, silencieux=True)
+        if s.value(CLE + "source", "troncon") == "axe":
+            self.rb_axe.setChecked(True)

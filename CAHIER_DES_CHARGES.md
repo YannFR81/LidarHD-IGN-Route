@@ -283,3 +283,26 @@ Recherche des dalles (sans téléchargement) puis extraction d'un court tronçon
 départements choisis pour leurs différences : **Bas-Rhin** (Collectivité européenne d'Alsace), **Haute-Corse**
 (IGN78, relief, PR), **Hautes-Alpes** (montagne), **Essonne** (réseau dense), **Finistère** (zone CC48),
 **Morbihan** (couverture lacunaire : messages de trous). Le Tarn reste le cas de référence.
+
+## 14. Extension QGIS allégée (v0.4, demande YannFR81 du 2026-11-29)
+
+Constat de YannFR81 : l'extension et le programme de téléchargement faisaient doublon (département → RD →
+délimitation, carte, grille des dalles, liens). Décision : **le programme de téléchargement est le seul endroit
+où l'on choisit la route ; l'extension QGIS lit les dalles déjà téléchargées et fait le découpage.**
+
+- Onglet « Tronçon » (ex-« Route ») :
+  - **Fichier de tronçon** (bouton « Ouvrir un tronçon… ») : route, délimitation et marge reprises du fichier ;
+    résumé (route, délimitation, date, largeur téléchargée, dalles présentes ou absentes) ; dernier tronçon
+    rouvert automatiquement ;
+  - **Mon axe (couche ligne du projet)** : conservé, c'est le seul mode qui a besoin d'une couche QGIS ;
+  - **Carte** : ajout d'un fond (OSM, photos IGN) et « Voir le tronçon et ses dalles sur la carte » (axe,
+    corridor, grille verte / rouge, dalles non publiées signalées).
+- Retirés de l'extension : listes département / RD / délimitation, PR, communes, deux clics sur la carte
+  (`outil_carte.py`), « Zoomer sur la route », « Dalles de la route ».
+- Inchangés : onglets « Corridor et points » et « Sources et sorties » (largeur ≤ largeur téléchargée,
+  classes, éclaircissement, découpage en fichiers de 500 000 points, sorties, système de coordonnées,
+  export DXF de l'axe seul), moteur d'extraction.
+- §1 et §2 : la fenêtre de l'extension décrite au §2 (choix par listes déroulantes) est désormais celle du
+  programme de téléchargement (§11).
+- À voir ensuite : importer aussi un axe COVADIS (DXF) dans le programme de téléchargement, pour que
+  « Mon axe » passe lui aussi par un fichier de tronçon.

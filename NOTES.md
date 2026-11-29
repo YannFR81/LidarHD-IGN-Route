@@ -1,5 +1,22 @@
 # Notes de suivi
 
+## 2026-11-29 (nuit) — Claude — extension QGIS allégée : elle part d'un tronçon (cahier §14)
+- **Demande YannFR81 :** l'extension et le programme de téléchargement faisaient doublon → l'extension lit les
+  dalles déjà téléchargées (fichier de tronçon, ou « Mon axe ») et fait le découpage ; le choix de la route
+  (département, RD, PR, communes, deux clics) reste dans le programme de téléchargement seulement.
+- **Fait :** `fenetre.py` 911 → 655 lignes : onglet « Tronçon » (Ouvrir un tronçon… / Mon axe, résumé, fond de
+  carte, « Voir le tronçon et ses dalles »), listes, clics et grille de route retirés, `outil_carte.py` supprimé ;
+  dernier tronçon rouvert à l'ouverture ; message si on lance sans tronçon. README et cahier §14 à jour.
+- **Constat :** `D:\LidarHD` a été vidé (vers 13 h 14) puis rempli par l'essai de YannFR81 : 4 dalles
+  0634-6313 à 0635-6314, tronçons `D2_clics_20261129-2106.json` et `D81_clics_20261129-2120.json`, `.exe` rangé
+  dans `TéléchargementDalles\`. Les dalles de la D84 n'y sont plus.
+- **Vérifié hors écran** (QGIS ouvert non touché) : `essais/essai_ouvrir_troncon.py` OK ; vrai tronçon D81 :
+  ouverture, résumé (4 dalles présentes), aperçu axe + corridor + grille, export DXF de l'axe, puis **découpage
+  complet ok en 83 s** (axe 1 537 m, 7 632 806 points, 22,5 pts/m², 16 fichiers de 500 000 points, MNT, courbes,
+  DXF, rapport ; sorties dans un dossier temporaire supprimé). 84 tests OK.
+- **Non vérifié :** la nouvelle fenêtre dans le vrai QGIS (`qgis.utils.reloadPlugin('lidarhd_ign_route')`).
+
+
 ## 2026-11-29 (soir) — Claude — France métropolitaine : cahier des charges v0.4 (à valider)
 - **YannFR81 a essayé le programme de téléchargement chez lui : il fonctionne.**
 - Décision YannFR81 : étendre à la **France métropolitaine seulement** (Corse comprise, pas l'outre-mer).

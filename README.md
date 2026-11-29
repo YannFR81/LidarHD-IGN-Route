@@ -41,20 +41,15 @@ Auteur : **YannFR81**
 
 Ouvrir l’extension depuis le menu ou la barre d’outils (**LiDAR HD IGN Route**).
 
-### Onglet « Route »
-0. **Ouvrir un tronçon…** : reprend les choix d’un fichier de tronçon du programme de téléchargement (route, délimitation, marge) et vérifie que toutes ses dalles sont dans le dossier local.
-1. **Département** : choisir le gestionnaire (ex. *81 — Tarn*).
-2. **Route** : sélectionner la route départementale dans la liste chargée depuis la BD TOPO (taper un numéro pour filtrer, bouton `↻` pour rafraîchir).
-3. **Fond de carte et repérage** :
+L’extension **ne choisit pas la route** : le département, la RD et la délimitation (route entière, PR, communes, deux clics) se choisissent dans le programme de téléchargement. L’extension lit les dalles déjà téléchargées et fait le découpage.
+
+### Onglet « Tronçon »
+1. **Tronçon à découper**, au choix :
+   - **Fichier de tronçon du programme de téléchargement** : bouton **Ouvrir un tronçon…** (dossier `troncons` du dossier des dalles). La fenêtre résume la route, la délimitation, la largeur téléchargée et indique si toutes les dalles sont dans le dossier. Le dernier tronçon ouvert est repris à l’ouverture suivante.
+   - **Mon axe (couche ligne du projet)** : export COVADIS DXF/SHP/GPKG ou toute couche ligne ; si des entités sont sélectionnées, seules celles-ci sont utilisées.
+2. **Carte** :
    - **Ajouter** : ajoute OpenStreetMap ou les photographies aériennes IGN sous les couches du projet.
-   - **Zoomer sur la route** : cadre la carte sur la route et affiche son tracé BD TOPO en rouge.
-   - **Dalles de la route** : affiche la grille de 1 km × 1 km des dalles LiDAR HD couvrant le corridor sur toute la route (vert = présente dans le dossier local, rouge = à télécharger) et écrit les URLs des dalles manquantes dans le dossier de sortie.
-4. **Délimitation** :
-   - **Route entière** : toute la route dans le département.
-   - **Entre deux communes** : axe découpé entre deux communes traversées.
-   - **Entre deux PR** : choix par section de repérage + PR de début/fin + abscisse (`+ ... m`).
-   - **Entre deux points cliqués sur la carte** : cliquer le début et la fin directement sur le canevas QGIS (`Échap` pour annuler).
-   - **Mon axe (couche ligne)** : utiliser une couche ligne du projet (export COVADIS DXF/SHP/GPKG ou sélection courante).
+   - **Voir le tronçon et ses dalles sur la carte** : axe (rouge), corridor et grille des dalles (vert = dans le dossier, rouge = à télécharger) ; signale les dalles pas encore publiées par l’IGN.
 
 ### Onglet « Corridor et points »
 - **Largeur du corridor** : de `5` à `1 000 m` de part et d’autre de l’axe (`100 m` par défaut), symétrique ou avec largeurs gauche / droite distinctes (dans le sens de l’axe).
