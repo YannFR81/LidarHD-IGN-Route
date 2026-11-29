@@ -1,5 +1,16 @@
 # Notes de suivi
 
+## 2026-11-29 (22 h 30) — Claude — dépôt rendu public (demande YannFR81)
+- Relecture anti (= Antigravity) #150 : corrections 0903af3 validées.
+- **Avant de rendre public :** aucune donnée personnelle dans le texte de l'historique (auteurs : YannFR81 + adresse
+  noreply). Mais la capture `docs/tutoriel/images/21_qgis_ouvrir_troncon.jpg` montrait le nom réel (barre latérale
+  Windows) et le prénom (nom du disque) → masqués (« Utilisateur », « Disque (D:) ») et les 2 commits déjà
+  envoyés (tutoriel, corrections #146) réécrits puis renvoyés en force, avec l'accord de YannFR81.
+- **Licence :** GNU GPL v2 ou ultérieure (choix YannFR81) : `LICENSE` à la racine et dans `lidarhd_ign_route/`.
+- À faire par YannFR81 : passer le dépôt en public sur GitHub (Settings > General > Danger Zone), `gh` n'étant
+  pas connecté sur ce PC.
+
+
 ## 2026-11-29 (22 h) — Claude — livraison 0.3.0, tutoriel, corrections Antigravity #146
 - **Livraison** (`fabriquer_livraison.py` → `livraison/`, non versionné) : zip de l'extension 0.3.0, `.exe` du
   programme, `INSTALLATION.txt`, `TUTORIEL.html` (fichier unique, images intégrées). Pour le PC du travail

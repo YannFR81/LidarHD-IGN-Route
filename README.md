@@ -100,3 +100,5 @@ Chaque extraction crée un sous-dossier horodaté (ex. `D84_PR81-D84-U-4_23+0_a_
 
 - Données géographiques IGN (**LiDAR HD**, **BD TOPO**, **ADMIN EXPRESS**) diffusées sous **Licence Ouverte Etalab 2.0**.
 - Mention à conserver sur les sorties : **IGN – LiDAR HD**.
+- **Code** (extension QGIS et programme de téléchargement) : © YannFR81, sous licence **GNU GPL version 2 ou ultérieure** (fichier [`LICENSE`](LICENSE)).
+- **Leaflet 1.9.4** (carte du programme de téléchargement) : licence BSD-2-Clause, voir `telechargeur/web/leaflet/LISEZMOI.txt`.
