@@ -1,5 +1,23 @@
 # Notes de suivi
 
+## 2026-11-29 — Claude — nouveau fonctionnement : programme de téléchargement + extension QGIS
+- Reprise du projet dans une discussion à part (55 tests OK, commit 90d6819).
+- **Décisions YannFR81 (discussion du 2026-11-29)** :
+  - deux programmes : un **programme de téléchargement** (script Python + `.exe`, dossier `telechargeur/` du
+    même dépôt) et l'extension QGIS qui ne fait que découper les dalles locales ;
+  - seules les dalles nuage servent : **option MNT IGN à retirer** de l'extension ;
+  - le programme de téléchargement propose les mêmes choix que QGIS : département → RD → route entière / PR /
+    communes / deux clics sur une carte (Leaflet, fonds OSM + photos IGN) ;
+  - téléchargement **300 m de chaque côté** de l'axe ; dalles complètes gardées dans `D:\LidarHD` ;
+  - **fichier de tronçon** JSON écrit par le programme, rouvert dans QGIS par un bouton « Ouvrir un tronçon… ».
+  - Aujourd'hui YannFR81 cherche et télécharge les dalles à la main : le programme doit surtout n'en oublier aucune.
+- **Fait :** cahier des charges v0.3 (§5 réécrit, §11 programme de téléchargement, §12 fichier de tronçon),
+  **validé par YannFR81** le 2026-11-29.
+- **En suspens :** aucun code écrit ; à faire : retrait option MNT IGN, programme `telechargeur/`, bouton
+  « Ouvrir un tronçon… ». Le contexte partagé
+  `lidar-routes/etat` du pont est périmé (version du 2026-11-28 01:00).
+- **Questions pour YannFR81 :** dossier `D:\LidarHD\troncons\` ; nom du programme (cahier §10, points 4 et 5).
+
 ## 2026-11-28 (13:30) — Claude — mode communes, cas nominal
 - YannFR81 a téléchargé la dalle 0617-6284. Essai hors fenêtre (D84, Moulayrès 81187 → Damiatte 81078, CC44,
   nuage + MNT + courbes) : **statut ok en 257 s**, axe 9 143 m, corridor 184,9 ha, 15 dalles, 24 233 411 points

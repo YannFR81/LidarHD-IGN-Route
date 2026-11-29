@@ -1,7 +1,14 @@
-# LiDAR Routes — cahier des charges (v0, à valider par YannFR81)
+# LiDAR Routes — cahier des charges (v0.3, validée par YannFR81 le 2026-11-29)
 
-Extension QGIS qui extrait, autour d'une route départementale, le **nuage de points du sol** issu des dalles
-LiDAR HD de l'IGN, et en tire un **MNT** et des **courbes de niveau**.
+Deux programmes qui travaillent ensemble autour d'une route départementale :
+
+1. un **programme de téléchargement** (fenêtre autonome, `.exe`) qui trouve et télécharge **toutes** les dalles
+   nuage LiDAR HD de la route ou du tronçon choisi (§11) ;
+2. une **extension QGIS** qui découpe ces dalles locales et en extrait le **nuage de points du sol**, puis en tire
+   un **MNT** et des **courbes de niveau**.
+
+Les deux partagent les mêmes choix (département → RD → délimitation) et un **fichier de tronçon** (§12) : ce qui
+est choisi au téléchargement se rouvre dans QGIS sans ressaisie.
 
 Besoin d'origine : récupérer 100 m de part et d'autre d'une RD (exemple : RD84 entre Graulhet et Damiatte, Tarn),
 sans la végétation, pour modéliser le terrain naturel — et pouvoir le refaire pour n'importe quelle route du
@@ -89,8 +96,9 @@ placer un corridor, pas un axe de projet.
 
 - Classes par défaut : **2 (sol) + 66 (points virtuels sous les ponts)**. Cochables : 9 (eau), 17 (tablier de pont),
   6 (bâti).
-- Éclaircissement optionnel : un point par maille de X m (point le plus bas) — utile pour CivilCraft
-  (500 000 points max par import) ou pour alléger.
+- Découpage optionnel du nuage en fichiers de N points au plus (500 000 pour CivilCraft) : nuage complet conservé,
+  aucun point perdu (choix YannFR81 du 2026-11-28, préféré à l'éclaircissement).
+- Éclaircissement optionnel : un point par maille de X m (point le plus bas), pour alléger.
 - Contrôle de densité : carte des zones du corridor où la densité de sol est sous un seuil (bois denses, bâti),
   dans le rapport.
 
@@ -98,15 +106,19 @@ placer un corridor, pas un axe de projet.
 
 - Dalles nécessaires trouvées par le WFS `IGNF_LIDAR-HD_METADONNEE:metadata` (champs `url_npl`, `url_mnt`,
   `nombre_points`, `procede_classement`, dates de vol) : celles dont le carré de 1 km recoupe le corridor.
-- **Aucun téléchargement par l'extension** (décision YannFR81 du 2026-11-28 : les serveurs IGN sont trop lents ;
-  un essai de lecture à distance d'un carré de 200 m n'avait pas abouti en 5 min, contre 3 s en local).
-  Les dalles sont lues **uniquement dans le dossier local** (ex. `D:\LidarHD`, sous-dossiers compris), champ
-  obligatoire.
-- **Dalles manquantes :** l'extension s'arrête, écrit `liens_dalles_manquantes.txt` (une URL par ligne, même
-  format que le fichier de cartes.gouv.fr) dans le dossier de sortie, et affiche la liste. YannFR81 télécharge
-  ces dalles avec son outil habituel, puis relance.
-- Option « MNT IGN » : découper le MNT LiDAR HD 0,5 m déjà calculé par l'IGN au lieu de trianguler soi-même ;
-  mêmes règles (dalles `LHD_FXX_XXXX_YYYY_MNT_*.tif` dans le dossier local, liens `url_mnt` si manquantes).
+- **Seules les dalles nuage LiDAR HD** (`.copc.laz`) sont utilisées. Les autres produits IGN (MNT 0,5 m, MNS, MNH)
+  ne servent pas.
+- **L'extension QGIS ne télécharge rien** : elle lit les dalles **uniquement dans le dossier local**
+  (ex. `D:\LidarHD`, sous-dossiers compris), champ obligatoire. La lecture à distance est écartée (essai du
+  2026-11-28 : un carré de 200 m non obtenu en 5 min, contre 3 s en local).
+- **Le téléchargement est fait par le programme de téléchargement** (§11), avant de passer dans QGIS. Il
+  télécharge des dalles entières, en une requête suivie par dalle, ce qui n'a pas la lenteur de la lecture à
+  distance.
+- **Dalles manquantes dans QGIS** (par exemple corridor plus large que celui du téléchargement) : l'extension
+  s'arrête, écrit `liens_dalles_manquantes.txt` (une URL par ligne, même format que cartes.gouv.fr) dans le
+  dossier de sortie, et invite à ouvrir ce fichier avec le programme de téléchargement, puis à relancer.
+- **Option « MNT IGN » retirée** (décision YannFR81 du 2026-11-29) : le MNT est toujours calculé à partir du
+  nuage de sol (contrôle du 2026-11-28 : écart-type 6 cm avec le MNT IGN sur la D84).
 
 ## 6. Sorties
 
@@ -115,7 +127,7 @@ Toutes dans un dossier par tronçon, nommé par défaut `RD84_<début>_<fin>_<da
 | Fichier | Format | Défaut |
 |---|---|---|
 | Nuage de sol | LAZ (COPC en option) | oui |
-| MNT | GeoTIFF, pas 0,5 m (1 m en option) | oui |
+| MNT (triangulé à partir du nuage de sol) | GeoTIFF, pas 0,5 m (1 m en option) | oui |
 | Courbes de niveau | GeoPackage + DXF, équidistance 1 m (maîtresses tous les 5 m) | oui |
 | Axe et corridor | GeoPackage | toujours |
 | Rapport | texte/HTML : dalles, dates de vol, procédé de classement, nombre de points, densité de sol, zones faibles | toujours |
@@ -144,3 +156,77 @@ Les couches produites sont ajoutées au projet QGIS ouvert.
 1. Valeurs par défaut ci-dessus (100 m, classes 2 + 66, MNT 0,5 m, courbes 1 m / 5 m, alerte PR à 15 m) : OK ?
 2. Dossier de sortie par défaut ?
 3. Faut-il publier l'extension (dépôt GitHub, catalogue QGIS) ou la garder pour usage personnel ?
+4. Dossier des fichiers de tronçon : `D:\LidarHD\troncons\` par défaut, OK ?
+5. Nom du programme de téléchargement (proposition : « LiDAR HD IGN Téléchargement ») ?
+
+## 11. Programme de téléchargement
+
+Objectif : trouver **toutes** les dalles nuage d'une route ou d'un tronçon, sans en oublier, et les télécharger
+dans le dossier local, avant de passer dans QGIS. Il remplace la recherche manuelle des dalles.
+
+### Forme
+
+- Script Python avec une petite fenêtre, livré aussi en **`.exe` compilé** (PyInstaller) qui se lance sans
+  installer Python. Rangé dans le même dépôt, dossier `telechargeur/`.
+- Fenêtre = page web locale affichée dans une fenêtre Windows (moteur Edge WebView2 de Windows 11), avec une
+  carte **Leaflet fournie avec le programme** (aucune bibliothèque chargée depuis internet).
+- Fonds de carte : **OpenStreetMap et photos aériennes IGN seulement**, comme dans l'extension.
+- Un `.exe` non signé peut déclencher l'avertissement SmartScreen au premier lancement (« Exécuter quand même »).
+
+### Choix de la route (mêmes listes que dans QGIS)
+
+1. **Département** (gestionnaire) — défaut : le dernier utilisé.
+2. **RD** — les routes de ce gestionnaire, triées par numéro.
+3. **Délimitation** :
+   - route entière ;
+   - entre deux PR (section, PR + abscisse de début et de fin) ;
+   - entre deux communes ;
+   - deux clics sur la carte.
+4. **Largeur de téléchargement : 300 m de part et d'autre de l'axe** (décision YannFR81 du 2026-11-29), plus
+   la marge aux extrémités. Le corridor choisi ensuite dans QGIS (100 m par défaut) peut donc aller jusqu'à 300 m
+   sans qu'il manque de dalle.
+5. **Dossier local** (ex. `D:\LidarHD`), le même que dans l'extension.
+
+Le calcul de l'axe est **le même code que l'extension** : `geoplateforme.py` (requêtes WFS), `axe.py`
+(assemblage des tronçons, coupe aux PR, chemin entre deux clics) et `dalles.py` (noms, liens), qui
+fonctionnent sans QGIS. La partie de `moteur.py` qui choisit l'axe selon le mode sera déplacée dans `axe.py` pour
+être partagée. Les dalles retenues sont les carrés de 1 km dont la distance à l'axe est au plus « largeur +
+marge » (calcul en Python pur, sans QGIS), contrôlé contre la grille de l'extension sur la D84.
+
+### Recherche des dalles
+
+- Bouton **« Chercher les dalles »** : la route (en rouge), les points de début et de fin et la grille des
+  dalles s'affichent sur la carte, **vert = déjà présente dans le dossier local, rouge = à télécharger**.
+- Bilan affiché, par exemple : « D84 PR 23 → PR 25 : 12 dalles, 9 présentes, 3 à télécharger, environ 540 Mo ».
+- Les liens viennent du WFS `IGNF_LIDAR-HD_METADONNEE:metadata` (champ `url_npl`) ; seuls les liens nuage sont
+  gardés.
+- Il accepte aussi un fichier de liens (celui de cartes.gouv.fr ou `liens_dalles_manquantes.txt` de
+  l'extension) ; les liens autres que nuage y sont ignorés et signalés dans le journal.
+
+### Téléchargement
+
+- Bouton **« Télécharger »** : dalles entières, enregistrées sous leur nom IGN dans le dossier local.
+- **4 dalles à la fois au plus** (règle de la Géoplateforme).
+- Dalle déjà présente et complète → passée ; dalle incomplète → **reprise** là où elle s'était arrêtée (requêtes
+  Range, acceptées par le serveur IGN : vérifié le 2026-11-27) ; fichier en cours nommé `.part` jusqu'à la fin.
+- Contrôle : taille du fichier égale à celle annoncée par le serveur.
+- Place disque vérifiée avant de commencer.
+- Progression par dalle et totale (débit, temps restant), bouton **« Arrêter »** (reprise possible ensuite).
+- Journal des dalles réussies et en échec, bouton « Relancer les échecs ».
+- Les dalles complètes sont **gardées** dans le dossier local : elles resservent pour les routes suivantes, et
+  c'est QGIS qui les découpe.
+
+## 12. Fichier de tronçon et bouton « Ouvrir un tronçon »
+
+- À la fin du téléchargement, le programme enregistre un **fichier de tronçon** (texte JSON, lisible au Bloc-notes),
+  par défaut `D:\LidarHD\troncons\<RD>_<début>_<fin>.json` (nom modifiable). Il garde les **choix** : département,
+  RD, délimitation (section et PR, communes ou coordonnées des deux clics), largeur de téléchargement, liste des
+  dalles, date. Il ne contient aucune donnée LiDAR.
+- Dans l'extension QGIS, bouton **« Ouvrir un tronçon… »** : la fenêtre se remplit avec ces choix ; il reste à
+  régler le corridor et les sorties, puis « Lancer ».
+- À l'ouverture, l'extension vérifie que toutes les dalles du tronçon sont dans le dossier local et le signale
+  sinon.
+- Les choix restent modifiables dans QGIS (portion plus courte, corridor plus étroit…). Tant que le corridor
+  reste dans les 300 m téléchargés, aucune dalle ne manque.
+- Le fichier de tronçon est facultatif : dans QGIS, tout peut encore être choisi à la main.
+- Le dossier `troncons\` sert d'historique des routes traitées.
