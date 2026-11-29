@@ -30,6 +30,7 @@ Contenu du dossier
 
 1. Prérequis
 ------------
+- Windows 10 ou 11, 64 bits (le .exe ne fonctionne pas sous Windows 32 bits).
 - QGIS 3.34 ou plus récent (LTR conseillée), installateur OSGeo4W ou installateur classique : PDAL,
   pdal_wrench et GDAL sont fournis avec QGIS, rien d'autre à installer.
 - Google Chrome ou Microsoft Edge (fenêtre du programme de téléchargement).
