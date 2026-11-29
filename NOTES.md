@@ -1,5 +1,20 @@
 # Notes de suivi
 
+## 2026-11-29 (13:05) — Claude — premier vrai téléchargement (accord YannFR81)
+- Relecture Antigravity #140 : bouton « Ouvrir un tronçon… » validé (ce2a7ac).
+- **Essai réel** (moteur du programme, sans fenêtre) : D84 entière à 300 m, une seule dalle manquante choisie,
+  0616-6284 (bloc JP) → `D:\LidarHD\LHD_FXX_0616_6284_PTS_LAMB93_IGN69.copc.laz`.
+  - **182,0 Mo en 7 s (environ 26 Mo/s)**, taille égale à celle annoncée par le serveur, aucune erreur.
+  - PDAL : 29 100 989 points, tous relus sans erreur (`pdal info --stats`, 18 s), classes 1 à 67.
+  - Les métadonnées IGN annoncent 29 103 476 points : même petit écart (0,01 à 0,02 %) sur les dalles
+    0617-6284 et 0618-6285 téléchargées à la main → écart de comptage IGN, pas un défaut du téléchargement.
+  - Fichier de tronçon écrit : `D:\LidarHD\troncons\D84_entiere.json` (111 dalles publiées attendues, 86
+    encore absentes).
+- **Constat :** le serveur de téléchargement IGN est rapide pour une dalle entière ; la lenteur du 2026-11-28
+  concernait la lecture à distance (petites requêtes Range dans un COPC).
+- **À améliorer :** taille estimée 151,6 Mo pour 182,0 Mo réels (−17 %) : l'octet par point varie d'un bloc
+  IGN à l'autre (JP ≈ 6,6 ; JQ ≈ 5) ; caler l'estimation par bloc (dossier de l'URL) plutôt que globalement.
+
 ## 2026-11-29 (après-midi, suite) — Claude — relecture #136 appliquée, bouton « Ouvrir un tronçon… »
 - **Relecture Antigravity #136 / #138 appliquée** (774fb2e + ce commit) : réponse 416 sur un `.part` complet
   ou trop long, verrou sur les erreurs et les mesures, progression de « Relancer les échecs », `.part` gardé si
