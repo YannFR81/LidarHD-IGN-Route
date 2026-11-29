@@ -5,3 +5,4 @@ __pycache__/
 .venv-exe/
 telechargeur/build/
 telechargeur/dist/
+livraison/

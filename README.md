@@ -20,6 +20,7 @@ Auteur : **YannFR81**
 
 ### Installer l’extension
 - **Depuis un fichier ZIP** : dans QGIS, menu *Extensions → Installer/Gérer les extensions → Installer depuis un ZIP*, puis sélectionner l’archive de l’extension.
+- **Préparer le zip et le `.exe` à emporter** : `python fabriquer_livraison.py` crée le dossier `livraison/` (zip de l’extension, programme de téléchargement, notice `INSTALLATION.txt`).
 - **En développement (jonction Windows)** : lier le dossier `lidarhd_ign_route` dans `%APPDATA%\QGIS\QGIS3\profiles\default\python\plugins\lidarhd_ign_route`.
 
 ---
