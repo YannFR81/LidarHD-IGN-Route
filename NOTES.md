@@ -8,7 +8,7 @@
   - PDAL : 29 100 989 points, tous relus sans erreur (`pdal info --stats`, 18 s), classes 1 à 67.
   - Les métadonnées IGN annoncent 29 103 476 points : même petit écart (0,01 à 0,02 %) sur les dalles
     0617-6284 et 0618-6285 téléchargées à la main → écart de comptage IGN, pas un défaut du téléchargement.
-  - Fichier de tronçon écrit : `D:\LidarHD\troncons\D84_entiere.json` (111 dalles publiées attendues, 86
+  - Fichier de tronçon écrit : `D:\LidarHD\troncons\D84_entiere.json` (112 dalles attendues, 86
     encore absentes).
 - **Constat :** le serveur de téléchargement IGN est rapide pour une dalle entière ; la lenteur du 2026-11-28
   concernait la lecture à distance (petites requêtes Range dans un COPC).
