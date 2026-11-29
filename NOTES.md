@@ -1,5 +1,25 @@
 # Notes de suivi
 
+## 2026-11-29 (après-midi) — Claude — programme de téléchargement (à relire par Antigravity)
+- **Fait** (commits d00a268 → af8f20c) :
+  - `axe.construire_axe` / `coords_geojson` déplacés de `moteur.py` (partagés, sans QGIS) ;
+  - `dalles.dalles_proches` (distance exacte carré ↔ axe) et `dalles.blocs` (WFS par emprises de 5 km) ;
+  - `lidarhd_ign_route/troncon.py` : fichier de tronçon JSON (écriture, lecture, contrôle) ;
+  - `telechargeur/` : `telechargement.py` (4 à la fois, `.part`, reprise Range, 3 essais, 429 → attente),
+    `application.py` (listes, recherche, suivi, écriture du tronçon), `lambert.py` (L93 ↔ GPS),
+    `serveur.py` (127.0.0.1 + jeton, Chrome puis Edge en `--app`, tkinter pour « Parcourir »),
+    `web/` (page + Leaflet 1.9.4 fourni), `fabriquer_exe.py` (PyInstaller, `.venv-exe/`, sortie `telechargeur/dist/`).
+- **Vérifié :** 80 tests OK. D84 entière : mêmes dalles que le corridor QGIS (94 à 100 m, 112 à 300 m). Dans
+  le navigateur intégré : modes PR, route entière, deux clics. `.exe` lancé en mode sans fenêtre
+  (`LIDARHD_SANS_FENETRE=1`) : page, carte et recherche OK.
+- **Constats serveur IGN :** HEAD en parallèle → 429 « Too Many Requests » ; taille estimée par
+  `nombre_points` × octets/point calé sur 4 dalles (11,0 Go estimés pour 10,1 Go réels sur la D84) ; WFS des
+  tronçons lent (17 s pour la D84), gardé en mémoire après le premier chargement.
+- **Non vérifié :** aucun vrai téléchargement de dalle IGN (accord de YannFR81 à demander) ; fenêtre Chrome
+  réelle ouverte par le `.exe` ; bouton « Ouvrir un tronçon… » dans QGIS pas encore écrit.
+- **Écart au binôme :** relecture d'Antigravity demandée après coup (YannFR81 l'a fait remarquer). À l'avenir,
+  demander la relecture à chaque étape avant d'enchaîner.
+
 ## 2026-11-29 (suite) — Claude — option MNT IGN retirée
 - **Fait (demande YannFR81) :** case « MNT IGN » retirée de la fenêtre ; `Parametres.mnt_ign`, branche
   `gdalbuildvrt` du moteur, `liens_mnt_manquants.txt` et champ WFS `url_mnt` supprimés ; `dalles.py` ne connaît plus
