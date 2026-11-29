@@ -199,6 +199,7 @@ class Application:
         base = "".join(c if c.isalnum() or c in "+-_. " else "_" for c in base)
         if base.lower().endswith(".json"):
             base = base[:-5]
+        base = base.strip(". ") or "troncon"            # « .json », « .. » : nom par défaut (anti #152)
         if not base.lower().endswith(".kml"):
             base += ".kml"
         description = "%s — largeur %s — IGN – LiDAR HD, BD TOPO (Licence Ouverte Etalab 2.0)" % (
