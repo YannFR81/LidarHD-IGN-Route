@@ -7,6 +7,8 @@ Deux outils pour le terrain naturel autour d’une route départementale, à par
 
 Auteur : **YannFR81**
 
+Tutoriel illustré (vraies captures) : [`docs/tutoriel/tutoriel.html`](docs/tutoriel/tutoriel.html), aussi copié en fichier unique `TUTORIEL.html` dans le dossier `livraison/`.
+
 ---
 
 ## 1. Prérequis et installation

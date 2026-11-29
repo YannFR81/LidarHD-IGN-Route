@@ -1,0 +1,249 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tutoriel LiDAR HD IGN Route</title>
+<style>
+  :root { --texte:#1f2421; --discret:#5b645e; --fond:#f6f7f5; --carte:#fff; --bord:#d6dbd7; --accent:#1f6f43; --note:#fff7e0; --note-bord:#e3c56a; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--fond); color:var(--texte); font:16px/1.55 "Segoe UI", Arial, sans-serif; }
+  main { max-width: 980px; margin: 0 auto; padding: 24px 16px 64px; }
+  header { padding: 8px 0 16px; border-bottom: 2px solid var(--accent); margin-bottom: 24px; }
+  h1 { margin: 0 0 6px; font-size: 28px; }
+  h2 { margin: 40px 0 8px; font-size: 22px; color: var(--accent); }
+  h3 { margin: 28px 0 6px; font-size: 18px; }
+  p.sous-titre { margin: 0; color: var(--discret); }
+  nav { background: var(--carte); border: 1px solid var(--bord); border-radius: 6px; padding: 12px 18px; }
+  nav ol { margin: 4px 0; padding-left: 20px; }
+  a { color: var(--accent); }
+  figure { margin: 12px 0 20px; background: var(--carte); border: 1px solid var(--bord); border-radius: 6px; padding: 10px; }
+  figure img { display: block; max-width: 100%; height: auto; margin: 0 auto; border: 1px solid #e6e9e7; }
+  figcaption { color: var(--discret); font-size: 14px; margin-top: 6px; text-align: center; }
+  .deux { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .deux figure { margin: 0; }
+  .note { background: var(--note); border-left: 4px solid var(--note-bord); padding: 10px 14px; border-radius: 4px; margin: 14px 0; }
+  code { background: #eef1ef; padding: 1px 5px; border-radius: 3px; font-size: 14px; }
+  ol.etapes > li { margin: 6px 0; }
+  table { border-collapse: collapse; width: 100%; background: var(--carte); margin: 10px 0; }
+  td, th { border: 1px solid var(--bord); padding: 6px 10px; text-align: left; vertical-align: top; }
+  th { background: #eaf2ec; }
+  footer { margin-top: 48px; color: var(--discret); font-size: 14px; border-top: 1px solid var(--bord); padding-top: 12px; }
+  @media (max-width: 700px) { .deux { grid-template-columns: 1fr; } h1 { font-size: 23px; } }
+  @media print { body { background: #fff; } figure { break-inside: avoid; } h2 { break-before: page; } }
+</style>
+</head>
+<body>
+<main>
+<header>
+  <h1>LiDAR HD IGN Route — tutoriel</h1>
+  <p class="sous-titre">Télécharger les dalles LiDAR HD d’une route départementale, puis en extraire le sol dans QGIS
+  (nuage de points, MNT, courbes, DXF). Version 0.3.0 — YannFR81. Captures réelles du 29/11/2026, exemple de la
+  D84 et de la D81 dans le Tarn.</p>
+</header>
+
+<nav>
+  <strong>Sommaire</strong>
+  <ol>
+    <li><a href="#principe">Le principe : deux programmes</a></li>
+    <li><a href="#installation">Installer sur un PC (au travail)</a></li>
+    <li><a href="#telechargement">Télécharger les dalles d’une route</a></li>
+    <li><a href="#qgis">Découper dans QGIS</a></li>
+    <li><a href="#resultats">Les fichiers produits</a></li>
+    <li><a href="#problemes">En cas de problème</a></li>
+  </ol>
+</nav>
+
+<h2 id="principe">1. Le principe : deux programmes</h2>
+<table>
+  <tr><th>Programme</th><th>Rôle</th></tr>
+  <tr><td><strong>LiDAR-HD-IGN-Telechargement.exe</strong><br>(fenêtre dans Chrome ou Edge)</td>
+      <td>On y <strong>choisit la route</strong> (département, RD, tronçon), il trouve <strong>toutes</strong> les dalles
+      LiDAR HD autour de l’axe et les télécharge dans le dossier des dalles. À la fin il écrit un
+      <strong>fichier de tronçon</strong> (<code>…\troncons\*.json</code>).</td></tr>
+  <tr><td><strong>Extension QGIS « LiDAR HD IGN Route »</strong></td>
+      <td>On y <strong>ouvre le fichier de tronçon</strong> ; elle lit les dalles déjà téléchargées et fait le
+      <strong>découpage</strong> : nuage de sol, MNT, courbes de niveau, axe en DXF, rapport.</td></tr>
+</table>
+<p>Ordre de travail : <strong>1)</strong> programme de téléchargement → <strong>2)</strong> QGIS.</p>
+
+<h2 id="installation">2. Installer sur un PC (au travail)</h2>
+<h3>Ce qu’il faut</h3>
+<ul>
+  <li>Windows 10 ou 11 <strong>64 bits</strong> ;</li>
+  <li>QGIS 3.34 ou plus récent (PDAL et GDAL sont fournis avec QGIS) ;</li>
+  <li>Google Chrome ou Microsoft Edge ;</li>
+  <li>les fichiers du dossier <code>livraison</code> : <code>lidarhd_ign_route-0.3.0.zip</code>,
+      <code>LiDAR-HD-IGN-Telechargement.exe</code>, <code>INSTALLATION.txt</code>.</li>
+</ul>
+
+<h3>Installer l’extension dans QGIS</h3>
+<ol class="etapes">
+  <li>Menu <strong>Extensions → Installer/Gérer les extensions</strong>.</li>
+  <li>Cliquer sur <strong>Installer depuis un ZIP</strong>, choisir <code>lidarhd_ign_route-0.3.0.zip</code> avec le
+      bouton <strong>…</strong>, puis <strong>Installer l’extension</strong>.</li>
+</ol>
+<figure><img src="images/02_qgis_installer_depuis_zip.jpg" alt="Gestionnaire d’extensions, page Installer depuis un ZIP">
+  <figcaption>Gestionnaire d’extensions de QGIS : page « Installer depuis un ZIP ».</figcaption></figure>
+<div class="note">L’extension est marquée « expérimentale ». Si elle n’apparaît pas après l’installation, cocher
+  <strong>Afficher aussi les extensions expérimentales</strong> dans la page <strong>Paramètres</strong> du gestionnaire.</div>
+<figure><img src="images/01_qgis_parametres_extensions.jpg" alt="Page Paramètres du gestionnaire d’extensions">
+  <figcaption>Page « Paramètres » : la case « Afficher aussi les extensions expérimentales ».</figcaption></figure>
+<p>L’extension s’ouvre ensuite par le menu <strong>Extensions → LiDAR HD IGN Route → LiDAR HD IGN Route…</strong></p>
+<figure><img src="images/03_qgis_menu_extensions.jpg" alt="Menu Extensions avec LiDAR HD IGN Route">
+  <figcaption>Le menu Extensions après l’installation.</figcaption></figure>
+
+<h3>Le programme de téléchargement</h3>
+<p>Copier <code>LiDAR-HD-IGN-Telechargement.exe</code> où l’on veut (par exemple dans le dossier des dalles), puis
+double-clic. Au premier lancement, si Windows affiche « Windows a protégé votre ordinateur » : <strong>Informations
+complémentaires → Exécuter quand même</strong> (le programme n’est pas signé). Sa fenêtre s’ouvre dans Chrome (ou
+Edge), sans barre d’adresse ; elle se ferme comme une fenêtre normale.</p>
+
+<h2 id="telechargement">3. Télécharger les dalles d’une route</h2>
+<h3>3.1 Choisir la route</h3>
+<p>Au lancement, la fenêtre propose le département (le dernier utilisé) et charge la liste de ses routes
+départementales.</p>
+<figure><img src="images/10_telechargement_accueil.jpg" alt="Écran d’accueil du programme de téléchargement">
+  <figcaption>Écran d’accueil : 273 routes départementales pour le Tarn.</figcaption></figure>
+<p>Choisir la <strong>route</strong> : son tracé s’affiche en rouge (le serveur de l’IGN peut mettre une vingtaine de
+secondes pour une longue route).</p>
+<figure><img src="images/11_telechargement_route.jpg" alt="La D84 affichée en rouge">
+  <figcaption>La D84 choisie : 16 communes, 4 sections de PR.</figcaption></figure>
+
+<h3>3.2 Choisir le tronçon</h3>
+<p>Liste <strong>Tronçon</strong> :</p>
+<ul>
+  <li><strong>Route entière</strong> ;</li>
+  <li><strong>Entre deux PR</strong> : section, PR et abscisse (en mètres) de début et de fin ;</li>
+  <li><strong>Entre deux communes</strong> ;</li>
+  <li><strong>Deux clics sur la carte</strong> : cliquer le début puis la fin, près de la route.</li>
+</ul>
+<p>Régler la <strong>largeur</strong> (300 m de chaque côté de l’axe par défaut, pour pouvoir élargir ensuite le
+corridor dans QGIS) et le <strong>dossier des dalles</strong> (bouton <strong>Parcourir…</strong>), puis cliquer sur
+<strong>Chercher les dalles</strong>.</p>
+<figure><img src="images/12_telechargement_pr_carte.jpg" alt="Tronçon entre deux PR et grille des dalles">
+  <figcaption>Entre deux PR (81-D84-U-4, PR 23 → PR 25) : points DÉBUT et FIN, grille des dalles.</figcaption></figure>
+<p>Couleurs de la grille : <strong>vert</strong> = déjà dans le dossier, <strong>rouge</strong> = à télécharger,
+<strong>gris</strong> = pas encore publiée par l’IGN (pas de LiDAR HD à cet endroit pour l’instant).</p>
+<figure><img src="images/13_telechargement_pr_bilan.jpg" alt="Bilan et bouton Télécharger">
+  <figcaption>Bilan : 8 dalles à télécharger, environ 1,4 Go (estimation), place libre sur le disque, nom du fichier
+  de tronçon et bouton « Télécharger 8 dalle(s) ».</figcaption></figure>
+
+<div class="deux">
+  <figure><img src="images/14_telechargement_clics_carte.jpg" alt="Deux clics sur la carte">
+    <figcaption>Mode « Deux clics sur la carte » (D81) : marqueurs DÉBUT et FIN.</figcaption></figure>
+  <figure><img src="images/15_telechargement_clics_bilan.jpg" alt="Toutes les dalles déjà présentes">
+    <figcaption>Ici les 4 dalles sont déjà dans le dossier (vert) : « Rien à télécharger ».</figcaption></figure>
+</div>
+
+<h3>3.3 Télécharger</h3>
+<ol class="etapes">
+  <li>Vérifier (ou changer) le nom du <strong>fichier de tronçon</strong> proposé.</li>
+  <li>Cliquer sur <strong>Télécharger N dalle(s)</strong>. Une barre de progression indique les dalles en cours,
+      le débit et le temps restant ; les carrés de la carte passent au vert au fur et à mesure.</li>
+  <li>À la fin, le programme affiche le chemin du fichier de tronçon écrit dans
+      <code>&lt;dossier des dalles&gt;\troncons\</code>.</li>
+</ol>
+<div class="note">
+  <strong>Bon à savoir :</strong> 4 dalles à la fois au plus ; une dalle interrompue (bouton <strong>Arrêter</strong>,
+  coupure réseau) reprend là où elle s’était arrêtée ; bouton <strong>Relancer les échecs</strong> s’il en reste.
+  Les dalles restent dans le dossier et resservent pour les routes suivantes. Ordre de grandeur : une dalle pèse 100 à
+  300 Mo (182 Mo téléchargés en 7 s lors d’un essai).
+</div>
+<p>Le bouton <strong>Ouvrir un fichier de liens…</strong> sert aussi à télécharger une liste d’adresses
+(fichier de cartes.gouv.fr, ou <code>liens_dalles_manquantes.txt</code> écrit par l’extension).</p>
+
+<h2 id="qgis">4. Découper dans QGIS</h2>
+<h3>4.1 Ouvrir le tronçon</h3>
+<p>Ouvrir l’extension (<strong>Extensions → LiDAR HD IGN Route</strong>). Dans l’onglet <strong>Tronçon</strong>, cliquer
+sur <strong>Ouvrir un tronçon…</strong> : la boîte s’ouvre directement sur le dossier <code>troncons</code>.</p>
+<figure><img src="images/21_qgis_ouvrir_troncon.jpg" alt="Boîte Ouvrir un tronçon">
+  <figcaption>Les fichiers de tronçon écrits par le programme de téléchargement.</figcaption></figure>
+<p>La fenêtre résume le tronçon : route, délimitation, date, largeur téléchargée et présence des dalles dans le dossier.
+Le dernier tronçon ouvert est repris tout seul la fois suivante.</p>
+<figure><img src="images/20_qgis_onglet_troncon.jpg" alt="Onglet Tronçon avec le résumé du tronçon D81">
+  <figcaption>Onglet « Tronçon » : D81, deux clics, 100 m de chaque côté, les 4 dalles sont dans D:\LidarHD.</figcaption></figure>
+<ul>
+  <li><strong>Mon axe</strong> : à la place d’un tronçon, on peut choisir une couche ligne du projet (axe exporté de
+      COVADIS en DXF, SHP ou GPKG). Les dalles doivent alors déjà être dans le dossier.</li>
+  <li><strong>Fond de carte</strong> : ajoute OpenStreetMap ou les photos aériennes IGN sous les couches.</li>
+  <li><strong>Voir le tronçon et ses dalles sur la carte</strong> : dessine l’axe, le corridor et la grille des dalles.</li>
+</ul>
+
+<h3>4.2 Régler le corridor et les points</h3>
+<figure><img src="images/22_qgis_onglet_corridor.jpg" alt="Onglet Corridor et points">
+  <figcaption>Onglet « Corridor et points ».</figcaption></figure>
+<ul>
+  <li><strong>Largeur</strong> de part et d’autre de l’axe (au plus la largeur téléchargée), ou largeurs différentes à
+      gauche et à droite ; <strong>marge</strong> aux extrémités.</li>
+  <li><strong>Points à garder</strong> : 2 (sol) et 66 (points virtuels sous les ponts) par défaut ; 9, 17, 6 en option.</li>
+  <li><strong>Découper aussi le nuage en fichiers de 500 000 points au plus</strong> : pour CivilCraft (aucun point
+      perdu, le nuage complet est gardé).</li>
+</ul>
+
+<h3>4.3 Choisir les sorties</h3>
+<figure><img src="images/23_qgis_onglet_sorties.jpg" alt="Onglet Sources et sorties">
+  <figcaption>Onglet « Sources et sorties ».</figcaption></figure>
+<ul>
+  <li><strong>Dalles locales</strong> : le dossier des dalles (celui du programme de téléchargement) ;</li>
+  <li><strong>Dossier de sortie</strong> : un sous-dossier daté y est créé à chaque extraction ;</li>
+  <li><strong>Sorties</strong> : nuage LAZ, MNT GeoTIFF (pas de 0,5 m par défaut), courbes de niveau (1 m, maîtresses
+      5 m) ;</li>
+  <li><strong>Système de coordonnées</strong> : Lambert 93 ou CC44 ;</li>
+  <li><strong>Exporter seulement l’axe en DXF</strong> : l’axe, les points DÉBUT/FIN et le corridor, sans extraction.</li>
+</ul>
+
+<h3>4.4 Lancer</h3>
+<p>Cliquer sur <strong>Lancer</strong>. Le calcul tourne en tâche de fond : QGIS reste utilisable, le bouton
+<strong>Annuler l’extraction</strong> l’arrête.</p>
+<div class="deux">
+  <figure><img src="images/24_qgis_progression_dalles.jpg" alt="Progression : dalle 2 sur 4">
+    <figcaption>Découpe dalle par dalle.</figcaption></figure>
+  <figure><img src="images/25_qgis_progression_fusion.jpg" alt="Progression : fusion du nuage">
+    <figcaption>Fusion du nuage.</figcaption></figure>
+</div>
+<figure><img src="images/26_qgis_termine.jpg" alt="Message Terminé">
+  <figcaption>À la fin : durée, longueur de l’axe, surface du corridor, nombre de points et densité, dossier des résultats.</figcaption></figure>
+<p>Les couches produites sont ajoutées au projet dans un groupe au nom du tronçon.</p>
+<figure><img src="images/27_qgis_resultat_carte.jpg" alt="Résultat dans QGIS">
+  <figcaption>Résultat sur la D81 : axe, corridor et nuage de sol (groupe « D81_clics_… »), aperçu du tronçon et grille
+  des dalles (vert : dans le dossier), sur fond OpenStreetMap.</figcaption></figure>
+
+<h2 id="resultats">5. Les fichiers produits</h2>
+<table>
+  <tr><th>Fichier</th><th>Contenu</th></tr>
+  <tr><td><code>nuage_sol.laz</code></td><td>Nuage de points du sol (classes choisies) dans le corridor.</td></tr>
+  <tr><td><code>nuage_decoupe_500k\</code></td><td>Le même nuage en fichiers de 500 000 points au plus (option CivilCraft).</td></tr>
+  <tr><td><code>mnt_0_5m.tif</code></td><td>MNT GeoTIFF triangulé à partir du nuage, découpé sur le corridor.</td></tr>
+  <tr><td><code>courbes.gpkg</code>, <code>courbes.dxf</code></td><td>Courbes de niveau (calques COURBES et COURBES_MAITRESSES).</td></tr>
+  <tr><td><code>axe.gpkg</code>, <code>axe.dxf</code></td><td>Axe ; dans le DXF : calques AXE, POINTS_EXTRACTION (DÉBUT/FIN), CORRIDOR.</td></tr>
+  <tr><td><code>corridor.gpkg</code></td><td>Contour du corridor.</td></tr>
+  <tr><td><code>rapport.html</code></td><td>Dalles utilisées, dates de vol, nombre de points, densité, alertes.</td></tr>
+</table>
+<div class="note">Altitudes NGF-IGN69, celles des dalles, sans conversion. Classement IGN automatique : à contrôler sur
+profils avant usage en conception. Le MNT est une grille interpolée (ruptures adoucies).</div>
+
+<h2 id="problemes">6. En cas de problème</h2>
+<table>
+  <tr><th>Situation</th><th>Que faire</th></tr>
+  <tr><td>QGIS signale des dalles manquantes</td>
+      <td>Il écrit <code>liens_dalles_manquantes.txt</code> : l’ouvrir avec le programme de téléchargement
+      (« Ouvrir un fichier de liens… »), télécharger, puis relancer. Ou élargir la largeur dans le programme.</td></tr>
+  <tr><td>Dalles grises « pas encore publiées »</td>
+      <td>Le LiDAR HD n’est pas encore diffusé à cet endroit (fréquent en Bretagne) : rien à faire pour l’instant.</td></tr>
+  <tr><td>Rien ne se charge (routes, tracé)</td>
+      <td>Vérifier l’accès à internet (data.geopf.fr). Derrière un proxy d’entreprise : le régler dans QGIS,
+      <strong>Préférences → Options → Réseau</strong>.</td></tr>
+  <tr><td>Le .exe est bloqué</td>
+      <td>SmartScreen : « Informations complémentaires → Exécuter quand même ». Antivirus ou service informatique : leur
+      demander de l’autoriser.</td></tr>
+  <tr><td>Barre rouge « LAStools directory not found »</td>
+      <td>Elle vient de l’extension LAStools, pas de celle-ci (qui utilise PDAL) : installer LAStools dans
+      <code>C:\LAStools</code> ou désactiver l’extension LAStools.</td></tr>
+</table>
+
+<footer>LiDAR HD IGN Route 0.3.0 — YannFR81. Données : IGN – LiDAR HD, Licence Ouverte Etalab 2.0 ; fonds © contributeurs
+OpenStreetMap, photos IGN.</footer>
+</main>
+</body>
+</html>

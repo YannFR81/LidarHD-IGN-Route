@@ -9,6 +9,7 @@ Contenu :
 - INSTALLATION.txt : la notice.
 """
 
+import base64
 import os
 import re
 import shutil
@@ -18,6 +19,7 @@ RACINE = os.path.dirname(os.path.abspath(__file__))
 EXTENSION = os.path.join(RACINE, "lidarhd_ign_route")
 EXE = os.path.join(RACINE, "telechargeur", "dist", "LiDAR-HD-IGN-Telechargement.exe")
 SORTIE = os.path.join(RACINE, "livraison")
+TUTORIEL = os.path.join(RACINE, "docs", "tutoriel", "tutoriel.html")
 
 NOTICE = """LiDAR HD IGN Route {version} — installation sur un autre PC (YannFR81)
 =====================================================================
@@ -27,6 +29,7 @@ Contenu du dossier
 - {zip}                         : l'extension QGIS
 - LiDAR-HD-IGN-Telechargement.exe  : le programme de téléchargement des dalles
 - INSTALLATION.txt                 : cette notice
+- TUTORIEL.html                    : tutoriel illustré (ouvrir dans le navigateur)
 
 1. Prérequis
 ------------
@@ -72,6 +75,20 @@ def version():
         return re.search(r"^version=(.+)$", f.read(), re.M).group(1).strip()
 
 
+def tutoriel_unique(sortie):
+    """Copie du tutoriel avec les images intégrées (un seul fichier à ouvrir dans le navigateur)."""
+    base = os.path.dirname(TUTORIEL)
+    with open(TUTORIEL, encoding="utf-8") as f:
+        html = f.read()
+
+    def integrer(m):
+        with open(os.path.join(base, m.group(1)), "rb") as img:
+            return 'src="data:image/jpeg;base64,%s"' % base64.b64encode(img.read()).decode("ascii")
+    html = re.sub(r'src="(images/[^"]+\.jpg)"', integrer, html)
+    with open(sortie, "w", encoding="utf-8") as f:
+        f.write(html)
+
+
 def main():
     v = version()
     os.makedirs(SORTIE, exist_ok=True)
@@ -91,6 +108,8 @@ def main():
         print("ATTENTION : .exe absent, lancer d'abord telechargeur/fabriquer_exe.py")
     with open(os.path.join(SORTIE, "INSTALLATION.txt"), "w", encoding="utf-8-sig") as f:
         f.write(NOTICE.format(version=v, zip=nom_zip))
+    if os.path.isfile(TUTORIEL):
+        tutoriel_unique(os.path.join(SORTIE, "TUTORIEL.html"))
     print("Livraison prête : %s" % SORTIE)
     for f in sorted(os.listdir(SORTIE)):
         print("  %-40s %8.1f Mo" % (f, os.path.getsize(os.path.join(SORTIE, f)) / 1e6))
