@@ -26,6 +26,7 @@ from lidarhd_ign_route.geoplateforme import ErreurGeoplateforme
 
 ERREURS_PREVUES = (ErreurApplication, ErreurAxe, ErreurGeoplateforme, ValueError)
 SILENCE_MAX = 20.0        # s sans nouvelles de la page (fenêtre fermée) → arrêt
+DELAI_DEMARRAGE = 120.0   # s laissées au navigateur pour ouvrir la page la première fois
 
 
 def dossier_web():
@@ -113,7 +114,7 @@ class Gestionnaire(http.server.BaseHTTPRequestHandler):
     def _api(self, nom, d):
         if not self._jeton_ok():
             return self._envoyer(403, {"erreur": "jeton invalide"})
-        Gestionnaire.contact[0] = time.time()
+        type(self).contact[0] = time.time()   # liste propre à la classe créée par lancer()
         app = self.app
         try:
             if nom == "init":
@@ -194,16 +195,16 @@ def ouvrir_fenetre(url):
 def lancer(app=None, ouvrir=True, port=0):
     app = app or Application()
     jeton = secrets.token_urlsafe(24)
-    classe = type("G", (Gestionnaire,), {"app": app, "jeton": jeton, "contact": [time.time()]})
+    # premier contact attendu au plus tard DELAI_DEMARRAGE s après le lancement
+    classe = type("G", (Gestionnaire,), {"app": app, "jeton": jeton,
+                                          "contact": [time.time() + DELAI_DEMARRAGE - SILENCE_MAX]})
     serveur = http.server.ThreadingHTTPServer(("127.0.0.1", port), classe)
     serveur.daemon_threads = True
     url = "http://127.0.0.1:%d/?jeton=%s" % (serveur.server_address[1], jeton)
     fil = threading.Thread(target=serveur.serve_forever, daemon=True)
     fil.start()
-    print("Programme de téléchargement LiDAR HD : %s" % url)
-    if not ouvrir:
-        return serveur, url
-    proc = ouvrir_fenetre(url)
+    print("Programme de téléchargement LiDAR HD : %s" % url, flush=True)
+    proc = ouvrir_fenetre(url) if ouvrir else None
     try:
         while True:
             time.sleep(1)
