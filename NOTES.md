@@ -1,5 +1,15 @@
 # Notes de suivi
 
+## 2026-11-29 (23 h) — Claude — dépôt GitHub public
+- anti (#152) a validé l'export KML ; détail du nom de fichier par défaut corrigé (1be742c, 24a0168).
+- GitHub gardait l'ancien commit 7d69440 (capture avec le nom réel) récupérable par son identifiant malgré
+  l'envoi forcé → avec l'accord de YannFR81 : ancien dépôt supprimé (confirmation de sécurité faite par lui),
+  dépôt vide recréé **en public** sous le même nom, historique propre envoyé (58 commits, `24a0168`).
+  Vérifié : l'ancien commit n'est plus récupérable (« not our ref ») ; licence GPL-2.0 reconnue par GitHub.
+- https://github.com/YannFR81/LidarHD-IGN-Route — aucun ticket ni version publiée n'existait sur l'ancien dépôt.
+- Pistes : publier le zip et le .exe dans une « Release » GitHub ; proposer l'extension au catalogue QGIS.
+
+
 ## 2026-11-29 (22 h 30, suite) — Claude — export KML ; dépôt resté privé
 - **Dépôt GitHub :** version propre (image masquée, licence GPL) envoyée en force (`aa68cce`), **toujours privé** :
   YannFR81 a demandé d'arrêter la publication pour corriger d'abord (export KML).
