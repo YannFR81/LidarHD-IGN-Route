@@ -7,7 +7,10 @@
   dépôt vide recréé **en public** sous le même nom, historique propre envoyé (58 commits, `24a0168`).
   Vérifié : l'ancien commit n'est plus récupérable (« not our ref ») ; licence GPL-2.0 reconnue par GitHub.
 - https://github.com/YannFR81/LidarHD-IGN-Route — aucun ticket ni version publiée n'existait sur l'ancien dépôt.
-- Pistes : publier le zip et le .exe dans une « Release » GitHub ; proposer l'extension au catalogue QGIS.
+- **Release v0.3.0 publiée** (https://github.com/YannFR81/LidarHD-IGN-Route/releases/tag/v0.3.0, étiquette sur
+  27b8b5e) : zip de l'extension, .exe du programme, TUTORIEL.html, INSTALLATION.txt ; empreintes SHA-256 identiques
+  à la livraison locale.
+- Piste : proposer l'extension au catalogue officiel des extensions QGIS.
 
 
 ## 2026-11-29 (22 h 30, suite) — Claude — export KML ; dépôt resté privé
