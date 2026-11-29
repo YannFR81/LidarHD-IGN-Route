@@ -12,6 +12,6 @@ tracker=https://github.com/YannFR81/LidarHD-IGN-Route/issues
 tags=lidar,lidar hd,ign,route,mnt,dtm,point cloud,courbes de niveau
 category=Plugins
 icon=icone.svg
-experimental=True
+experimental=False
 deprecated=False
 supportsQt6=True

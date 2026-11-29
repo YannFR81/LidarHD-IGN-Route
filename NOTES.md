@@ -1,5 +1,23 @@
 # Notes de suivi
 
+## 2026-11-29 (22 h) — Claude — livraison 0.3.0, tutoriel, corrections Antigravity #146
+- **Livraison** (`fabriquer_livraison.py` → `livraison/`, non versionné) : zip de l'extension 0.3.0, `.exe` du
+  programme, `INSTALLATION.txt`, `TUTORIEL.html` (fichier unique, images intégrées). Pour le PC du travail
+  (Windows 10 64 bits). Zip vérifié : chargé depuis un dossier vide, PDAL / pdal_wrench / GDAL trouvés.
+- **Tutoriel** `docs/tutoriel/tutoriel.html` : 16 vraies captures (QGIS de YannFR81, page du programme dans le
+  navigateur intégré) ; pas de capture d'un téléchargement en cours. Vérifié par Antigravity (#148).
+- **LAStools** (hors projet, demande YannFR81) : extension LAStools de QGIS sans programmes → désactivée, puis
+  LAStools.zip officiel (rapidlasso, 63 Mo, 2026-11-12) installé dans `C:\LAStools` et extension réactivée
+  (98 outils). Notre extension ne l'utilise pas (PDAL).
+- **Corrections #146** : marge du tronçon appliquée seulement à l'ouverture manuelle (réouverture automatique :
+  marge de QGIS gardée) ; « Mon axe » sans couche → message clair (Lancer, Voir, Export DXF) ; nom de la couche
+  dans les titres d'aperçu ; infobulle « Voir… » (dalles non publiées signalées). `experimental=False` (plus
+  besoin de cocher « extensions expérimentales ») ; notice et tutoriel adaptés. Vérifié hors écran ; 84 tests OK.
+- **Risques au travail (Antigravity #148)** : proxy par script .pac ou avec authentification (le `.exe` utilise
+  urllib), antivirus / AppLocker sur un `.exe` PyInstaller non signé. Repli : dalles téléchargées à la main sur
+  cartes.gouv.fr, l'extension QGIS marche avec les dalles du dossier.
+
+
 ## 2026-11-29 (nuit) — Claude — extension QGIS allégée : elle part d'un tronçon (cahier §14)
 - **Demande YannFR81 :** l'extension et le programme de téléchargement faisaient doublon → l'extension lit les
   dalles déjà téléchargées (fichier de tronçon, ou « Mon axe ») et fait le découpage ; le choix de la route

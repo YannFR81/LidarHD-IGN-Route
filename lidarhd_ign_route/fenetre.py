@@ -129,7 +129,8 @@ class FenetreLidarRoute(QDialog):
         f.addRow("Fond de carte", ligne)
         bt_voir = QPushButton("Voir le tronçon et ses dalles sur la carte")
         bt_voir.setToolTip("Axe (rouge), corridor et grille des dalles du tronçon (vert : dans le dossier, "
-                           "rouge : à télécharger)")
+                           "rouge : à télécharger) ; les dalles pas encore publiées par l’IGN sont signalées "
+                           "dans le message")
         bt_voir.clicked.connect(self.voir_troncon)
         f.addRow(bt_voir)
         v.addWidget(g)
@@ -326,7 +327,9 @@ class FenetreLidarRoute(QDialog):
         s.setValue(CLE + "dossier_troncons", os.path.dirname(chemin))
         s.setValue(CLE + "troncon", chemin)
         v = T.valeurs_parametres(d)
-        if "marge_extremites" in v:
+        # marge du fichier seulement à l'ouverture manuelle : à la réouverture automatique (silencieux), on garde
+        # la marge éventuellement réglée dans QGIS (relecture Antigravity #146)
+        if "marge_extremites" in v and not silencieux:
             self.sp_marge.setValue(v["marge_extremites"])
         if not self.fw_dalles.filePath() and d.get("dossier_dalles"):
             self.fw_dalles.setFilePath(d["dossier_dalles"])
@@ -390,8 +393,7 @@ class FenetreLidarRoute(QDialog):
         from .axe import ErreurAxe
         from .dalles import blocs, dalles_proches
         from .moteur import ErreurMoteur, construire_axe, corridor, ligne_qgs, preparer_entrees
-        if self.rb_troncon.isChecked() and not self.troncon:
-            self._info("Ouvre d’abord un fichier de tronçon (ou choisis « Mon axe »).", erreur=True)
+        if self._rien_de_choisi():
             return
         p = self.lire_parametres()
         QApplication.setOverrideCursor(enum(Qt, "CursorShape", "WaitCursor"))
@@ -412,7 +414,8 @@ class FenetreLidarRoute(QDialog):
         for c in list(projet.mapLayers().values()):
             if c.customProperty("lidarhd_ign_route/trace"):
                 projet.removeMapLayer(c)
-        titre = p.route or "mon axe"
+        couche_axe = self.cb_couche.currentLayer() if p.mode == "axe" else None
+        titre = p.route or (couche_axe.name() if couche_axe else "mon axe")
         couche_c = QgsVectorLayer("Polygon?crs=EPSG:2154", "Corridor %s (aperçu)" % titre, "memory")
         fc = QgsFeature()
         fc.setGeometry(poly)
@@ -486,6 +489,10 @@ class FenetreLidarRoute(QDialog):
         if self.rb_troncon.isChecked() and not self.troncon:
             self._info("Ouvre d’abord un fichier de tronçon (bouton « Ouvrir un tronçon… »), ou choisis "
                        "« Mon axe ».", erreur=True)
+            return True
+        if self.rb_axe.isChecked() and self.cb_couche.currentLayer() is None:
+            self._info("Choisis la couche de l’axe (liste « Couche de l’axe »), ou ouvre un fichier de tronçon.",
+                       erreur=True)
             return True
         return False
 

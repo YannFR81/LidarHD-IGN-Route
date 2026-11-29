@@ -45,8 +45,8 @@ Contenu du dossier
 ----------------------------------
 1. QGIS > menu Extensions > Installer/Gérer les extensions > « Installer depuis un ZIP ».
 2. Choisir {zip}, cliquer sur « Installer l'extension ».
-3. L'extension étant marquée « expérimentale » : si elle n'apparaît pas, cocher dans l'onglet
-   « Paramètres » du gestionnaire « Afficher aussi les extensions expérimentales ».
+3. Si elle n'apparaît pas dans le menu : onglet « Installées » du gestionnaire, cocher la case devant
+   « LiDAR HD IGN Route ».
 4. Elle apparaît dans le menu Extensions et dans la barre d'outils : « LiDAR HD IGN Route ».
 Mise à jour plus tard : refaire « Installer depuis un ZIP » avec le nouveau zip.
 
