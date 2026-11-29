@@ -148,6 +148,8 @@ corridor dans QGIS) et le <strong>dossier des dalles</strong> (bouton <strong>Pa
   Les dalles restent dans le dossier et resservent pour les routes suivantes. Ordre de grandeur : une dalle pèse 100 à
   300 Mo (182 Mo téléchargés en 7 s lors d’un essai).
 </div>
+<p>Le bouton <strong>Exporter en KML (Google Earth)</strong> écrit, à côté du fichier de tronçon, un fichier
+<code>.kml</code> avec l’axe, les points DÉBUT/FIN et les dalles colorées, pour voir le tronçon dans Google Earth.</p>
 <p>Le bouton <strong>Ouvrir un fichier de liens…</strong> sert aussi à télécharger une liste d’adresses
 (fichier de cartes.gouv.fr, ou <code>liens_dalles_manquantes.txt</code> écrit par l’extension).</p>
 
@@ -188,7 +190,8 @@ Le dernier tronçon ouvert est repris tout seul la fois suivante.</p>
   <li><strong>Sorties</strong> : nuage LAZ, MNT GeoTIFF (pas de 0,5 m par défaut), courbes de niveau (1 m, maîtresses
       5 m) ;</li>
   <li><strong>Système de coordonnées</strong> : Lambert 93 ou CC44 ;</li>
-  <li><strong>Exporter seulement l’axe en DXF</strong> : l’axe, les points DÉBUT/FIN et le corridor, sans extraction.</li>
+  <li><strong>Exporter seulement l’axe en DXF</strong> ou <strong>… en KML (Google Earth)</strong> : l’axe, les points
+      DÉBUT/FIN et le corridor, sans extraction (le KML est toujours en longitude / latitude).</li>
 </ul>
 
 <h3>4.4 Lancer</h3>
@@ -215,6 +218,7 @@ Le dernier tronçon ouvert est repris tout seul la fois suivante.</p>
   <tr><td><code>mnt_0_5m.tif</code></td><td>MNT GeoTIFF triangulé à partir du nuage, découpé sur le corridor.</td></tr>
   <tr><td><code>courbes.gpkg</code>, <code>courbes.dxf</code></td><td>Courbes de niveau (calques COURBES et COURBES_MAITRESSES).</td></tr>
   <tr><td><code>axe.gpkg</code>, <code>axe.dxf</code></td><td>Axe ; dans le DXF : calques AXE, POINTS_EXTRACTION (DÉBUT/FIN), CORRIDOR.</td></tr>
+  <tr><td><code>axe.kml</code></td><td>Axe, points DÉBUT/FIN et corridor pour Google Earth (WGS84).</td></tr>
   <tr><td><code>corridor.gpkg</code></td><td>Contour du corridor.</td></tr>
   <tr><td><code>rapport.html</code></td><td>Dalles utilisées, dates de vol, nombre de points, densité, alertes.</td></tr>
 </table>

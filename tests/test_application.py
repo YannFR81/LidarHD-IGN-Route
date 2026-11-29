@@ -8,7 +8,7 @@ import pytest
 from lidarhd_ign_route.dalles import emprise_dalle
 from lidarhd_ign_route.troncon import lire
 from telechargeur.application import Application, ErreurApplication, taille_lisible
-from telechargeur.lambert import depuis_lambert93
+from lidarhd_ign_route.lambert import depuis_lambert93
 
 
 def nom_ign(nom):
@@ -161,3 +161,17 @@ def test_estimation_par_bloc(tmp_path):
     ratios = app._octets_par_point({u: 10 for u in jp + jq}, maximum=2)
     assert all(ratios[u] == pytest.approx(6.6) for u in jq)
     assert app._octets_par_point({}) == {}
+
+
+def test_exporter_kml(app, tmp_path):
+    import xml.etree.ElementTree as ET
+    with pytest.raises(ErreurApplication):
+        app.exporter_kml()
+    dossier = tmp_path / "LidarHD"
+    app.chercher({"departement": "Tarn", "route": "D84", "mode": "entiere", "largeur": 300, "dossier": str(dossier)})
+    chemin = app.exporter_kml()
+    assert chemin == str(dossier / "troncons" / "D84_entiere.kml")
+    racine = ET.parse(chemin).getroot()
+    noms = [e.text for e in racine.iter("{http://www.opengis.net/kml/2.2}name")]
+    assert "Axe" in noms and "0620-6292" in noms and "DEBUT" in noms and "FIN" in noms
+    assert app.exporter_kml("mon export.json").endswith("mon export.kml")

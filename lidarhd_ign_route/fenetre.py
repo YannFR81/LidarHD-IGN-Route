@@ -249,15 +249,22 @@ class FenetreLidarRoute(QDialog):
         for code, nom in SCR.items():
             self.cb_scr.addItem("%s (%s)" % (nom, code), code)
         f.addRow("Système de coordonnées", self.cb_scr)
-        note = QLabel("Altitudes NGF-IGN69, celles des dalles. Axe (GPKG + DXF avec les points de début et de fin), "
-                      "corridor et rapport sont toujours produits.")
+        note = QLabel("Altitudes NGF-IGN69, celles des dalles. Axe (GPKG + DXF avec les points de début et de fin, "
+                      "KML pour Google Earth), corridor et rapport sont toujours produits.")
         note.setWordWrap(True)
         f.addRow(note)
-        bt_axe = QPushButton("Exporter seulement l’axe en DXF (sans extraction)")
-        bt_axe.setToolTip("Axe du tronçon choisi, points de début et de fin, contour du corridor, dans le système "
-                          "de coordonnées choisi ci-dessus ; fichier écrit dans le dossier de sortie.")
-        bt_axe.clicked.connect(self._exporter_axe)
-        f.addRow(bt_axe)
+        ligne = QHBoxLayout()
+        bt_axe = QPushButton("Exporter seulement l’axe en DXF")
+        bt_axe.setToolTip("Sans extraction : axe du tronçon choisi, points de début et de fin, contour du corridor, "
+                          "dans le système de coordonnées choisi ci-dessus ; fichier écrit dans le dossier de sortie.")
+        bt_axe.clicked.connect(lambda: self._exporter_axe("dxf"))
+        bt_kml = QPushButton("… en KML (Google Earth)")
+        bt_kml.setToolTip("Sans extraction : axe, points de début et de fin et corridor en KML (longitude / latitude "
+                          "WGS84), à ouvrir dans Google Earth ; fichier écrit dans le dossier de sortie.")
+        bt_kml.clicked.connect(lambda: self._exporter_axe("kml"))
+        ligne.addWidget(bt_axe, 1)
+        ligne.addWidget(bt_kml, 1)
+        f.addRow(ligne)
         v.addWidget(g)
         v.addStretch()
         return w
@@ -520,9 +527,9 @@ class FenetreLidarRoute(QDialog):
         self._info("Extraction en cours : %s" % p.resume())
         QgsApplication.taskManager().addTask(self.tache)
 
-    def _exporter_axe(self):
+    def _exporter_axe(self, fmt="dxf"):
         from .axe import ErreurAxe
-        from .moteur import ErreurMoteur, exporter_axe_dxf, preparer_entrees
+        from .moteur import ErreurMoteur, exporter_axe, preparer_entrees
         if self._rien_de_choisi():
             return
         p = self.lire_parametres()
@@ -533,14 +540,17 @@ class FenetreLidarRoute(QDialog):
             return
         QApplication.setOverrideCursor(enum(Qt, "CursorShape", "WaitCursor"))
         try:
-            chemin, alertes = exporter_axe_dxf(p, preparer_entrees(p), self.gp)
+            chemin, alertes = exporter_axe(p, preparer_entrees(p), self.gp, fmt)
         except (ErreurMoteur, ErreurAxe, ErreurGeoplateforme) as e:
             self._info(str(e), erreur=True)
             return
         finally:
             QApplication.restoreOverrideCursor()
         self._sauver()
-        texte = "Axe exporté en DXF (%s) : %s\nCalques AXE, POINTS_EXTRACTION, CORRIDOR." % (p.scr_sortie, chemin)
+        if fmt == "kml":
+            texte = "Axe exporté en KML (WGS84, pour Google Earth) : %s\nAxe, points de début et de fin, corridor." % chemin
+        else:
+            texte = "Axe exporté en DXF (%s) : %s\nCalques AXE, POINTS_EXTRACTION, CORRIDOR." % (p.scr_sortie, chemin)
         if alertes:
             texte += "\n• " + "\n• ".join(alertes)
         self._info(texte)

@@ -34,6 +34,8 @@ def main():
         "--hidden-import", "lidarhd_ign_route.geoplateforme",
         "--hidden-import", "lidarhd_ign_route.parametres",
         "--hidden-import", "lidarhd_ign_route.troncon",
+        "--hidden-import", "lidarhd_ign_route.lambert",
+        "--hidden-import", "lidarhd_ign_route.kml",
         "--exclude-module", "qgis",
         "--exclude-module", "PyQt5",
     ])

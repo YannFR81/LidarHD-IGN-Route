@@ -1,4 +1,4 @@
-"""Lambert 93 (EPSG:2154) ↔ longitude / latitude (RGF93, assimilé au WGS84 pour la carte). Python pur.
+"""Lambert 93 (EPSG:2154) ↔ longitude / latitude (RGF93, assimilé au WGS84 pour la carte et le KML). Python pur, sans QGIS.
 
 Formules de l'IGN (notes techniques ALG0001 à ALG0004), ellipsoïde GRS80. L'écart RGF93 / WGS84 (quelques cm)
 est sans importance pour placer la route et les dalles sur une carte OpenStreetMap ou les photos IGN.

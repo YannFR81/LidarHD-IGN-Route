@@ -35,6 +35,7 @@ Tutoriel illustré (vraies captures) : [`docs/tutoriel/tutoriel.html`](docs/tuto
 - **Chercher les dalles** : grille sur la carte (vert = déjà dans le dossier, rouge = à télécharger, gris = pas encore publiée par l’IGN) et bilan avec la taille estimée.
 - **Télécharger** : 4 dalles à la fois au plus, reprise d’une dalle interrompue (fichier `.part`), contrôle de la taille, attente si le serveur IGN est saturé, bouton « Relancer les échecs ». Les dalles complètes restent dans le dossier pour les routes suivantes.
 - **Fichier de tronçon** : à la fin, `<dossier des dalles>\troncons\<route>_<début>_<fin>.json` garde les choix (route, délimitation, largeur, dalles) ; l’extension QGIS le rouvre.
+- **Exporter en KML (Google Earth)** : après « Chercher les dalles », écrit `<dossier des dalles>\troncons\<tronçon>.kml` (axe, points de début et de fin, dalles colorées selon leur état).
 - **Ouvrir un fichier de liens…** : télécharge aussi un fichier de liens (cartes.gouv.fr ou `liens_dalles_manquantes.txt` de l’extension) ; les liens autres que nuage sont écartés.
 - **Fabriquer le `.exe`** : voir `telechargeur/fabriquer_exe.py` (PyInstaller).
 
@@ -64,6 +65,7 @@ L’extension **ne choisit pas la route** : le département, la RD et la délimi
 - **Dalles locales** : dossier contenant les dalles `.copc.laz` déjà téléchargées (sous-dossiers parcourus). *L’extension ne télécharge rien* (c’est le rôle du programme de téléchargement) : si des dalles manquent, elle génère un fichier `liens_dalles_manquantes.txt` (une URL par ligne, format `cartes.gouv.fr`), à ouvrir avec le programme de téléchargement, et s’arrête proprement.
 - **MNT** : toujours calculé à partir du nuage de sol (triangulation) ; l’option « MNT IGN » a été retirée le 2026-11-29.
 - **Dossier de sortie** et formats cochables (nuage LAZ, MNT GeoTIFF, courbes de niveau), en **Lambert 93 (`EPSG:2154`)** ou **CC44 (`EPSG:3944`)**.
+- **Exporter seulement l’axe en DXF / en KML (Google Earth)** : axe, points de début et de fin et corridor, sans extraction ; le KML est toujours en longitude / latitude (WGS84).
 
 Cliquer sur **Lancer** : le calcul s’exécute en tâche de fond (annulable) et ajoute automatiquement les couches produites au projet QGIS.
 

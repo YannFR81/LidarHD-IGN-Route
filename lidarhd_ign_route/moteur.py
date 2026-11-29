@@ -216,21 +216,41 @@ def ecrire_dxf_axe(exe, chemin_dxf, lignes, points, poly, scr, temp, tache=None)
     return chemin_dxf
 
 
-def exporter_axe_dxf(p, entrees, gp=None):
-    """Bouton « Exporter l'axe en DXF » (fil principal, sans extraction) : renvoie (chemin, alertes)."""
+def anneaux_l93(geom):
+    """Polygones d'une QgsGeometry (Lambert 93) : [[anneau extérieur, trou, …], …], anneaux [(x, y), …]."""
+    parties = geom.asMultiPolygon() if geom.isMultipart() else [geom.asPolygon()]
+    return [[[(pt.x(), pt.y()) for pt in anneau] for anneau in partie] for partie in parties if partie]
+
+
+def ecrire_kml_axe(chemin, p, lignes, poly):
+    """axe.kml (Google Earth) : axe, points de début et de fin, corridor ; toujours en WGS84."""
+    from .kml import ecrire
+    return ecrire(chemin, p.resume().split(" ; ")[0], lignes, points_extraction(p, lignes), anneaux_l93(poly),
+                  description="Corridor %g m / %g m — IGN – LiDAR HD, BD TOPO (Licence Ouverte Etalab 2.0)"
+                  % (p.largeur_gauche, p.largeur_droite))
+
+
+def exporter_axe(p, entrees, gp=None, fmt="dxf"):
+    """Boutons « Exporter seulement l'axe en DXF / KML » (fil principal, sans extraction) : (chemin, alertes)."""
     gp = gp or Geoplateforme(fetch_qgis)
     alertes = []
     lignes = construire_axe(p, gp, entrees, alertes)
     poly = corridor(lignes, p.largeur_gauche, p.largeur_droite)
     os.makedirs(p.dossier_sortie, exist_ok=True)
     nom = nom_dossier(p, time.strftime("%Y%m%d-%H%M"))
-    chemin = os.path.join(p.dossier_sortie, nom + "_axe.dxf")
+    chemin = os.path.join(p.dossier_sortie, nom + "_axe." + fmt)
+    if fmt == "kml":
+        return ecrire_kml_axe(chemin, p, lignes, poly), alertes
     temp = tempfile.mkdtemp(prefix="lidarhd_axe_")
     try:
         ecrire_dxf_axe(outils(), chemin, lignes, points_extraction(p, lignes), poly, p.scr_sortie, temp)
     finally:
         shutil.rmtree(temp, ignore_errors=True)
     return chemin, alertes
+
+
+def exporter_axe_dxf(p, entrees, gp=None):
+    return exporter_axe(p, entrees, gp, "dxf")
 
 
 # ----------------------------------------------------------------------------------------------- moteur
@@ -268,6 +288,7 @@ def executer(p, entrees, tache=None, gp=None):
                                              points_extraction(p, lignes), poly, scr, temp_axe, tache)
     finally:
         shutil.rmtree(temp_axe, ignore_errors=True)
+    fichiers["axe_kml"] = ecrire_kml_axe(os.path.join(dossier, "axe.kml"), p, lignes, poly)
 
     # 2. dalles concernées
     avancer(4, "Recherche des dalles")

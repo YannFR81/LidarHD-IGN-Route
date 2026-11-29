@@ -217,6 +217,7 @@ function afficherResultat(r) {
   $("relancer").hidden = true;
   $("progression").hidden = true;
   $("ouvrir-dossier").hidden = false;
+  $("kml").hidden = false;
   message("");
 }
 
@@ -234,6 +235,11 @@ $("liens").onclick = () => occupe($("liens"), async () => {
 $("parcourir").onclick = () => occupe($("parcourir"), async () => {
   const r = await api("dossier", { dossier: $("dossier").value.trim() });
   if (r.dossier) $("dossier").value = r.dossier;
+});
+
+$("kml").onclick = () => occupe($("kml"), async () => {
+  const r = await api("kml", { nom: $("nom_troncon").value.trim() });
+  message("KML écrit (à ouvrir dans Google Earth) : " + r.chemin);
 });
 
 $("ouvrir-dossier").onclick = () => api("ouvrir_dossier", { dossier: $("dossier").value.trim() }).catch((e) => message(e.message, true));

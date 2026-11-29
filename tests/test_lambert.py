@@ -1,6 +1,6 @@
 import pytest
 
-from telechargeur.lambert import depuis_lambert93, ligne_vers_gps, vers_lambert93
+from lidarhd_ign_route.lambert import depuis_lambert93, ligne_vers_gps, vers_lambert93
 
 
 def test_point_origine_lambert93():

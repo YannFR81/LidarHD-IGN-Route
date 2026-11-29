@@ -145,6 +145,8 @@ class Gestionnaire(http.server.BaseHTTPRequestHandler):
                 if dossier and os.path.isdir(dossier):
                     os.startfile(dossier)          # Explorateur Windows
                 res = {"ok": True}
+            elif nom == "kml":
+                res = {"chemin": app.exporter_kml(d.get("nom"))}
             elif nom == "ping":
                 res = {"ok": True}
             else:

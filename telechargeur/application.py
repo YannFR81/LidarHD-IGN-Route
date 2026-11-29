@@ -10,15 +10,15 @@ import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
 
-from lidarhd_ign_route.axe import ErreurAxe, construire_axe, coords_geojson
+from lidarhd_ign_route.axe import ErreurAxe, construire_axe, coords_geojson, points_extraction
 from lidarhd_ign_route.dalles import blocs, dalles_locales, dalles_proches, emprise_dalle
 from lidarhd_ign_route.departements import DEPARTEMENTS
 from lidarhd_ign_route.geoplateforme import ErreurGeoplateforme, Geoplateforme, libelle_pr
 from lidarhd_ign_route.parametres import Parametres
-from lidarhd_ign_route import troncon as T
+from lidarhd_ign_route import kml, troncon as T
 
 from . import telechargement as TL
-from .lambert import depuis_lambert93, ligne_vers_gps, vers_lambert93
+from lidarhd_ign_route.lambert import depuis_lambert93, ligne_vers_gps, vers_lambert93
 
 LARGEUR_DEFAUT = 300.0     # m de chaque côté de l'axe (décision YannFR81 du 2026-11-29)
 MARGE_DEFAUT = 50.0
@@ -156,7 +156,8 @@ class Application:
         res["points"] = self._points(p, lignes)
         res["titre"] = self._titre(p, choix)
         self.recherche = dict(res, parametres=p, largeur=largeur, dossier=dossier,
-                              libelles=choix.get("libelles") or {})
+                              libelles=choix.get("libelles") or {}, lignes_l93=lignes,
+                              points_l93=points_extraction(p, lignes))
         self.enregistrer_reglages(departement=p.gestionnaire, dossier=dossier, largeur=largeur)
         res["nom_troncon"] = T.nom_troncon(p)
         return res
@@ -182,9 +183,29 @@ class Application:
         res = self._resultat(set(meta), meta, dossier, alertes)
         res["axe"], res["points"] = [], []
         res["titre"] = os.path.basename(chemin)
-        self.recherche = dict(res, parametres=None, largeur=None, dossier=dossier, libelles={})
+        self.recherche = dict(res, parametres=None, largeur=None, dossier=dossier, libelles={}, lignes_l93=[],
+                              points_l93=[])
         res["nom_troncon"] = ""
         return res
+
+    def exporter_kml(self, nom=None):
+        """KML (Google Earth) de la dernière recherche : axe, points de début et de fin, dalles colorées selon
+        leur état. Écrit dans <dossier des dalles>\\troncons\\ ; renvoie le chemin."""
+        r = self.recherche
+        if r is None:
+            raise ErreurApplication("Cherche d’abord les dalles.")
+        p = r.get("parametres")
+        base = (nom or "").strip() or (T.nom_troncon(p) if p is not None else os.path.splitext(r["titre"])[0])
+        base = "".join(c if c.isalnum() or c in "+-_. " else "_" for c in base)
+        if base.lower().endswith(".json"):
+            base = base[:-5]
+        if not base.lower().endswith(".kml"):
+            base += ".kml"
+        description = "%s — largeur %s — IGN – LiDAR HD, BD TOPO (Licence Ouverte Etalab 2.0)" % (
+            r["titre"], ("%g m de chaque côté" % r["largeur"]) if r.get("largeur") else "fichier de liens")
+        return kml.ecrire(os.path.join(r["dossier"], T.DOSSIER, base), r["titre"], r.get("lignes_l93") or [],
+                          r.get("points_l93") or [], dalles=[(d["nom"], d["etat"]) for d in r["dalles"]],
+                          description=description)
 
     def _metadonnees(self, noms):
         meta = {}
@@ -298,7 +319,6 @@ class Application:
 
     @staticmethod
     def _points(p, lignes):
-        from lidarhd_ign_route.axe import points_extraction
         res = []
         for x, y, texte in points_extraction(p, lignes):
             lon, lat = depuis_lambert93(x, y)

@@ -1,5 +1,17 @@
 # Notes de suivi
 
+## 2026-11-29 (22 h 30, suite) — Claude — export KML ; dépôt resté privé
+- **Dépôt GitHub :** version propre (image masquée, licence GPL) envoyée en force (`aa68cce`), **toujours privé** :
+  YannFR81 a demandé d'arrêter la publication pour corriger d'abord (export KML).
+- **Export KML (demande YannFR81, « les deux ») :** `lidarhd_ign_route/kml.py` (Python pur) ; `lambert.py` déplacé
+  de `telechargeur/` vers `lidarhd_ign_route/` (commun) ; QGIS : boutons « Exporter seulement l'axe en DXF » /
+  « … en KML (Google Earth) », `axe.kml` à chaque extraction ; programme : bouton « Exporter en KML (Google
+  Earth) » → `<dossier>\troncons\<tronçon>.kml` (axe, DÉBUT/FIN, dalles colorées).
+- **Vérifié :** 87 tests OK ; conversion Lambert 93 → WGS84 identique à PROJ (écart < 1 mm) ; hors écran sur le
+  tronçon D81 : bouton KML, extraction (`axe.kml` 6,6 ko) ; programme en réel (dossier temporaire) : KML avec axe,
+  DÉBUT/FIN et 4 dalles. Pas encore ouvert dans Google Earth.
+
+
 ## 2026-11-29 (22 h 30) — Claude — dépôt rendu public (demande YannFR81)
 - Relecture anti (= Antigravity) #150 : corrections 0903af3 validées.
 - **Avant de rendre public :** aucune donnée personnelle dans le texte de l'historique (auteurs : YannFR81 + adresse
