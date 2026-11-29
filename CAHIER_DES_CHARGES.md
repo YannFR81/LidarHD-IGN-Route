@@ -1,4 +1,4 @@
-# LiDAR Routes — cahier des charges (v0.3, validée par YannFR81 le 2026-11-29)
+# LiDAR Routes — cahier des charges (v0.4 du 2026-11-29, à valider par YannFR81 ; v0.3 validée le 2026-11-29)
 
 Deux programmes qui travaillent ensemble autour d'une route départementale :
 
@@ -136,8 +136,10 @@ Les couches produites sont ajoutées au projet QGIS ouvert.
 
 ## 7. Système de coordonnées
 
-- **Lambert 93 (EPSG:2154)** ou **CC44 (EPSG:3944)**, au choix ; reprojection en fin de chaîne.
-- Altitudes NGF-IGN69 : celles des dalles, aucune conversion.
+- **Lambert 93 (EPSG:2154)** ou une **zone conique conforme CC42 à CC50 (EPSG:3942 à 3950)** ; reprojection en
+  fin de chaîne. La zone CC du tronçon est proposée d'office (§13) ; CC44 reste le choix habituel dans le Tarn.
+- Altitudes : celles des dalles, aucune conversion — **NGF-IGN69** sur le continent, **NGF-IGN78 en Corse**
+  (dalles `…_LAMB93_IGN78.copc.laz`, vérifié le 2026-11-29). Le système d'altitude est écrit dans le rapport.
 
 ## 8. Mises en garde affichées
 
@@ -150,6 +152,10 @@ Les couches produites sont ajoutées au projet QGIS ouvert.
   l'interface viendra ensuite).
 - Extraction automatique des lignes de rupture.
 - Export direct LandXML / semis COVADIS (non retenu pour l'instant).
+- **Outre-mer** (Guadeloupe, Martinique, Guyane, Réunion, Mayotte, Saint-Pierre-et-Miquelon…) : autres systèmes
+  de coordonnées (UTM), autres noms de dalles, couverture différente. Décision YannFR81 du 2026-11-29 : France
+  métropolitaine seulement.
+- Routes nationales, autoroutes, voies communales (gestionnaires DIR, sociétés d'autoroutes, communes).
 
 ## 10. Questions ouvertes pour YannFR81
 
@@ -230,3 +236,50 @@ marge » (calcul en Python pur, sans QGIS), contrôlé contre la grille de l'ext
   reste dans les 300 m téléchargés, aucune dalle ne manque.
 - Le fichier de tronçon est facultatif : dans QGIS, tout peut encore être choisi à la main.
 - Le dossier `troncons\` sert d'historique des routes traitées.
+
+## 13. France métropolitaine (v0.4)
+
+Objectif : les deux programmes servent pour **toutes les routes départementales de France métropolitaine**
+(Corse comprise), pas seulement dans le Tarn. Outre-mer hors périmètre (§9).
+
+### Constats du 2026-11-29
+
+- **BD TOPO :** 39 825 RD réparties entre 104 gestionnaires. En métropole, le gestionnaire est le nom du
+  département, sauf : **Collectivité européenne d'Alsace** (870 RD du Bas-Rhin et du Haut-Rhin) ; aucune RD
+  sous le nom « Paris ». La Corse garde « Corse-du-Sud » et « Haute-Corse ».
+- **Couverture LiDAR HD : incomplète.** Sur des RD de 12 départements : Bretagne très lacunaire (D1 du Morbihan :
+  219 dalles non publiées sur 246 ; D1 des Côtes-d'Armor : 78 sur 99 ; Ille-et-Vilaine : jusqu'à 45 %) ;
+  Ardennes, Meuse, Moselle, Bas-Rhin, Essonne, Finistère, Hautes-Alpes, Tarn : couverts ; Haute-Corse : 1 dalle
+  manquante sur 137. La carte de cartes.gouv.fr (IGNF_NUAGES-DE-POINTS-LIDAR-HD) montre les mêmes trous.
+- **Limites de la Géoplateforme** (cartes.gouv.fr, « Limites d'usage des API ») : téléchargement LiDAR COPC
+  10 requêtes/s par adresse IP, WFS 30 requêtes/s et 5 000 objets par requête ; au-delà, erreur 429 et blocage
+  de 5 s indiqué par l'en-tête Retry-After. Le programme respecte déjà ces règles (4 dalles à la fois, attente
+  sur 429, pages WFS de 1 000 objets).
+
+### Évolutions
+
+1. **Liste des départements lue sur la Géoplateforme** (gestionnaires des routes départementales), au lieu de la
+   liste écrite à la main ; affichée avec le numéro du département quand il est connu, et l'Alsace sous
+   « 67-68 — Collectivité européenne d'Alsace ». Liste mise en cache, rafraîchissable. Outre-mer écarté.
+   Commun au programme de téléchargement et à l'extension.
+2. **Dalles pas encore publiées :**
+   - programme de téléchargement : déjà grises sur la carte ; ajouter un message clair avec la part du tronçon
+     non couverte (ex. « 89 % du tronçon sans LiDAR HD publié : nuage très incomplet ») ;
+   - **extension QGIS** : aujourd'hui elle extrait seulement les dalles publiées, sans prévenir → elle doit
+     comparer les dalles du corridor aux dalles publiées, afficher la liste des trous, les dessiner en gris sur
+     la grille et les écrire dans le rapport ; si tout le corridor est sans LiDAR, arrêt avec un message.
+3. **Zones CC42 à CC50** dans la liste des systèmes de sortie de l'extension, avec la zone du tronçon proposée
+   d'office (zone dont la latitude d'origine est la plus proche du centre du tronçon) ; Lambert 93 toujours
+   disponible.
+4. **Corse :** altitudes NGF-IGN78 signalées dans le rapport et dans la fenêtre ; le reste ne change pas.
+5. **Longues routes :** au-delà de 20 Go à télécharger (seuil modifiable), le programme demande confirmation
+   avant de commencer (ordre de grandeur : une RD de 150 km à 300 m de chaque côté ≈ 400 dalles ≈ 40 Go).
+6. **PR :** fournis à la BD TOPO par chaque Département, absents ou incomplets dans certains ; le mode PR
+   l'indique déjà (« Pas de PR dans la BD TOPO pour… ») ; à vérifier dans les départements d'essai.
+
+### Essais avant de dire « France métropolitaine »
+
+Recherche des dalles (sans téléchargement) puis extraction d'un court tronçon déjà téléchargé, dans des
+départements choisis pour leurs différences : **Bas-Rhin** (Collectivité européenne d'Alsace), **Haute-Corse**
+(IGN78, relief, PR), **Hautes-Alpes** (montagne), **Essonne** (réseau dense), **Finistère** (zone CC48),
+**Morbihan** (couverture lacunaire : messages de trous). Le Tarn reste le cas de référence.

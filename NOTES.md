@@ -1,5 +1,21 @@
 # Notes de suivi
 
+## 2026-11-29 (soir) — Claude — France métropolitaine : cahier des charges v0.4 (à valider)
+- **YannFR81 a essayé le programme de téléchargement chez lui : il fonctionne.**
+- Décision YannFR81 : étendre à la **France métropolitaine seulement** (Corse comprise, pas l'outre-mer).
+- **Vérifié (lecture seule) :** 39 825 RD / 104 gestionnaires dans la BD TOPO ; exceptions métropole :
+  Collectivité européenne d'Alsace (Bas-Rhin + Haut-Rhin), pas de RD « Paris ». Couverture LiDAR HD sur des RD
+  de 12 départements : Bretagne très lacunaire (D1 Morbihan 219/246 dalles non publiées, D1 Côtes-d'Armor 78/99),
+  le reste couvert. Corse : dalles `_IGN78` (altitudes NGF-IGN78). Pages cartes.gouv.fr lues dans Chrome
+  (tutoriel QGIS, téléchargements et flux, API de téléchargement, limites d'usage : LiDAR COPC 10 req/s, WFS
+  30 req/s, 429 + Retry-After 5 s).
+- **Risque relevé :** l'extension QGIS extrait sans prévenir quand une partie du corridor n'est pas publiée
+  (nuage et MNT troués en silence) → à corriger (cahier §13, point 2).
+- **Fait :** CAHIER_DES_CHARGES.md v0.4 : §7 (CC42 à CC50, IGN78 en Corse), §9 (outre-mer et autres routes hors
+  périmètre), §13 France métropolitaine (constats, 6 évolutions, départements d'essai). Aucun code.
+- **En suspens :** validation v0.4 par YannFR81 ; relecture Antigravity.
+
+
 ## 2026-11-29 (13:30) — Claude — taille estimée calée bloc par bloc
 - `application._octets_par_point` : octets par point mesurés par bloc IGN (dossier de l'URL, `bloc_ign`), 2 dalles
   par bloc, une requête HEAD à la fois, 10 au plus ; bloc non mesuré → moyenne des blocs mesurés, sinon 6,5.
