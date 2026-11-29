@@ -52,6 +52,7 @@ class Application:
         self.debut = None
         self.fin = None
         self.troncon_ecrit = None
+        self._mesures = []            # (instant, octets reçus) des 10 dernières secondes, pour le débit
         self._verrou = threading.Lock()
 
     # --- réglages -------------------------------------------------------------------------------
@@ -309,7 +310,8 @@ class Application:
         urls = [u for u in r["urls"] if seulement is None or TL.nom_fichier(u) in seulement]
         self.suivi = {TL.nom_fichier(u): {"etat": TL.A_FAIRE, "recus": 0, "total": None} for u in urls}
         self.debut, self.fin, self.troncon_ecrit = time.time(), None, None
-        self._mesures = []
+        with self._verrou:
+            self._mesures = []
 
         def rappel(nom, etat, recus, total):
             with self._verrou:
@@ -358,14 +360,17 @@ class Application:
         with self._verrou:
             suivi = {n: dict(s) for n, s in self.suivi.items()}
         recus = sum(s["recus"] or 0 for s in suivi.values())
-        total = sum((s["total"] or 0) for s in suivi.values())
-        attendu = (self.recherche or {}).get("bilan", {}).get("octets") or total
+        # attendu : seulement les dalles de CE téléchargement (« Relancer les échecs » n'en reprend qu'une
+        # partie, relecture Antigravity #136) ; taille annoncée par le serveur, sinon taille estimée
+        estimees = {d["fichier"]: d.get("taille") for d in (self.recherche or {}).get("dalles", []) if d.get("fichier")}
+        attendu = sum(s["total"] or estimees.get(n) or 0 for n, s in suivi.items())
         maintenant = time.time()
-        mes = getattr(self, "_mesures", [])
-        mes.append((maintenant, recus))
-        while mes and maintenant - mes[0][0] > 10:
-            mes.pop(0)
-        debit = (mes[-1][1] - mes[0][1]) / (mes[-1][0] - mes[0][0]) if len(mes) > 1 and mes[-1][0] > mes[0][0] else 0
+        with self._verrou:
+            mes = self._mesures
+            mes.append((maintenant, recus))
+            while mes and maintenant - mes[0][0] > 10:
+                mes.pop(0)
+            debit = (mes[-1][1] - mes[0][1]) / (mes[-1][0] - mes[0][0]) if len(mes) > 1 and mes[-1][0] > mes[0][0] else 0
         compte = {}
         for s in suivi.values():
             compte[s["etat"]] = compte.get(s["etat"], 0) + 1
@@ -379,7 +384,7 @@ class Application:
             "debit": debit, "texte_debit": taille_lisible(debit) + "/s" if debit else "",
             "restant_s": int(reste / debit) if debit > 0 else None,
             "duree_s": int((self.fin or maintenant) - self.debut) if self.debut else 0,
-            "erreurs": dict(self.tache.erreurs) if self.tache else {},
+            "erreurs": self.tache.erreurs_copie() if self.tache else {},
             "troncon": self.troncon_ecrit,
         }
 

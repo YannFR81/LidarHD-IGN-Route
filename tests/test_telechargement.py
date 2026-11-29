@@ -60,6 +60,12 @@ class Serveur(http.server.BaseHTTPRequestHandler):
         rng = self.headers.get("Range")
         if rng and rng.startswith("bytes="):
             debut = int(rng[6:].split("-")[0])
+            if debut >= len(data):              # comme le serveur IGN : 416 Range Not Satisfiable
+                self.send_response(416)
+                self.send_header("Content-Range", "bytes */%d" % len(data))
+                self.send_header("Content-Length", "0")
+                self.end_headers()
+                return
             self.send_response(206)
             self.send_header("Content-Range", "bytes %d-%d/%d" % (debut, len(data) - 1, len(data)))
         else:
@@ -144,3 +150,20 @@ def test_serveur_sature_429(serveur, tmp_path):
     t = Telechargement([serveur + NUAGE_A], str(tmp_path), essais=1, pause_429=0.01)
     assert t.lancer()[OK] == [NUAGE_A]          # les 429 ne consomment pas d'essai
     assert (tmp_path / NUAGE_A).read_bytes() == CONTENU[NUAGE_A]
+
+
+def test_part_deja_complet_416(serveur, tmp_path):
+    # coupure juste avant le renommage : le .part a déjà toute la dalle → renommé sans retélécharger
+    (tmp_path / (NUAGE_A + ".part")).write_bytes(CONTENU[NUAGE_A])
+    assert Telechargement([serveur + NUAGE_A], str(tmp_path), essais=1).lancer()[OK] == [NUAGE_A]
+    assert (tmp_path / NUAGE_A).read_bytes() == CONTENU[NUAGE_A]
+    assert [r for _n, r in Serveur.requetes] == ["bytes=%d-" % len(CONTENU[NUAGE_A])]
+
+
+def test_part_trop_long_416(serveur, tmp_path):
+    # .part plus long que la dalle distante (dalle republiée ?) → supprimé et téléchargement recommencé
+    (tmp_path / (NUAGE_B + ".part")).write_bytes(b"z" * (len(CONTENU[NUAGE_B]) + 10))
+    t = Telechargement([serveur + NUAGE_B], str(tmp_path), essais=1)
+    assert t.lancer()[OK] == [NUAGE_B]
+    assert (tmp_path / NUAGE_B).read_bytes() == CONTENU[NUAGE_B]
+    assert t.erreurs_copie() == {}

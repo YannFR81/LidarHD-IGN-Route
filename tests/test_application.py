@@ -115,3 +115,19 @@ def test_chercher_liens(app, tmp_path):
     assert any("écartés" in a for a in res["alertes"])
     x0, y0, x1, y1 = emprise_dalle("0620-6292")
     assert x1 > x0
+
+
+def test_relance_partielle_progression(app, tmp_path):
+    """« Relancer les échecs » : l'attendu ne compte que les dalles relancées (relecture Antigravity #136)."""
+    res = app.chercher({"departement": "Tarn", "route": "D84", "mode": "entiere", "largeur": 900,
+                        "dossier": str(tmp_path)})
+    fichiers = [d["fichier"] for d in res["dalles"] if d["etat"] == "à télécharger"]
+    assert len(fichiers) > 2
+    app.telecharger(seulement={fichiers[0]})
+    for _ in range(200):
+        if not app.en_cours():
+            break
+        time.sleep(0.02)
+    e = app.etat()
+    assert list(e["dalles"]) == [fichiers[0]]
+    assert e["attendu"] == e["recus"] == 1000

@@ -113,7 +113,19 @@ class Telechargement:
         self.pause_429 = pause_429
         self._arret = threading.Event()
         self.etats = {}       # nom → état
-        self.erreurs = {}     # nom → message
+        self.erreurs = {}     # nom → message ; écrit par les fils : passer par _erreur / erreurs_copie
+        self._verrou = threading.Lock()
+
+    def _erreur(self, nom, message=None):
+        with self._verrou:
+            if message is None:
+                self.erreurs.pop(nom, None)
+            else:
+                self.erreurs[nom] = message
+
+    def erreurs_copie(self):
+        with self._verrou:
+            return dict(self.erreurs)
 
     def arreter(self):
         self._arret.set()
@@ -155,7 +167,7 @@ class Telechargement:
                 return
             try:
                 self._telecharger(url, nom)
-                self.erreurs.pop(nom, None)
+                self._erreur(nom)
                 self._signaler(nom, OK, *self._taille_finale(url))
                 return
             except Arret:
@@ -164,13 +176,13 @@ class Telechargement:
             except Exception as e:
                 if est_429(e) and attentes < ATTENTES_429:
                     # serveur saturé : on patiente sans compter un essai
-                    self.erreurs[nom] = "serveur IGN saturé (%s), nouvel essai" % e.code
+                    self._erreur(nom, "serveur IGN saturé (%s), nouvel essai" % e.code)
                     self._signaler(nom, A_FAIRE, *self._partiel(url))
                     self._arret.wait(attente_429(e, attentes) if self.pause_429 is None else self.pause_429)
                     attentes += 1
                     continue
                 # réseau, délai, taille fausse : on retente en reprenant le .part
-                self.erreurs[nom] = "%s (essai %d/%d)" % (e, essai, self.essais)
+                self._erreur(nom, "%s (essai %d/%d)" % (e, essai, self.essais))
                 if essai < self.essais:
                     self._arret.wait(self.pause * essai)
                 essai += 1
@@ -184,6 +196,17 @@ class Telechargement:
         n = os.path.getsize(self.chemin(url))
         return n, n
 
+    def _regler_part(self, url, nom, part, final, deja):
+        """.part refusé par le serveur (416) : renommé s'il a la taille de la dalle, sinon supprimé et recommencé."""
+        taille = taille_distante(url, ouvrir=self.ouvrir, timeout=self.timeout, arret=self._arret,
+                                 pause_429=self.pause_429)
+        if taille is not None and taille == deja:
+            os.replace(part, final)
+            return
+        os.remove(part)
+        self._erreur(nom, "fichier partiel incohérent (%d octets) : téléchargement recommencé" % deja)
+        self._telecharger(url, nom)
+
     def _telecharger(self, url, nom):
         final = self.chemin(url)
         part = final + ".part"
@@ -192,7 +215,16 @@ class Telechargement:
         if deja:
             entetes["Range"] = "bytes=%d-" % deja
         req = urllib.request.Request(url, headers=entetes)
-        with self.ouvrir(req, timeout=self.timeout) as r:
+        try:
+            reponse = self.ouvrir(req, timeout=self.timeout)
+        except urllib.error.HTTPError as e:
+            if e.code == 416 and deja:
+                # « Range Not Satisfiable » : le .part est déjà complet (coupure juste avant le renommage)
+                # ou plus long que la dalle distante (relecture Antigravity #136)
+                self._regler_part(url, nom, part, final, deja)
+                return
+            raise
+        with reponse as r:
             code = getattr(r, "status", None) or r.getcode()
             longueur = r.headers.get("Content-Length")
             longueur = int(longueur) if longueur and longueur.isdigit() else None
