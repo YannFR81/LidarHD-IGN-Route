@@ -1,6 +1,9 @@
 # LiDAR HD IGN Route
 
-Extension QGIS pour extraire le **nuage de points du sol** issu des dalles LiDAR HD de l’IGN dans un corridor autour d’une route départementale, puis produire un **MNT** et des **courbes de niveau** directement exploitables en conception routière (QGIS, CivilCraft, COVADIS / AutoCAD).
+Deux outils pour le terrain naturel autour d’une route départementale, à partir des dalles LiDAR HD de l’IGN :
+
+1. **Programme de téléchargement** (`telechargeur/`, `.exe` autonome) : trouve **toutes** les dalles nuage de la route ou du tronçon choisi et les télécharge dans le dossier local ;
+2. **Extension QGIS** (`lidarhd_ign_route/`) : extrait le **nuage de points du sol** de ces dalles dans un corridor autour de l’axe, puis produit un **MNT** et des **courbes de niveau** directement exploitables en conception routière (QGIS, CivilCraft, COVADIS / AutoCAD).
 
 Auteur : **YannFR81**
 
@@ -21,11 +24,25 @@ Auteur : **YannFR81**
 
 ---
 
-## 2. Utilisation pas à pas
+## 2. Programme de téléchargement
+
+- **Lancer** : double-clic sur `LiDAR-HD-IGN-Telechargement.exe` (la fenêtre s’ouvre dans Chrome, à défaut Edge, sans barre d’adresse), ou `python -m telechargeur` depuis la racine du dépôt. Au premier lancement, Windows SmartScreen peut demander « Exécuter quand même » (programme non signé).
+- **Choisir** : département, RD, puis route entière, entre deux PR, entre deux communes ou deux clics sur la carte (fonds OpenStreetMap ou photos IGN).
+- **Largeur** : `300 m` de chaque côté de l’axe par défaut, pour pouvoir élargir ensuite le corridor dans QGIS jusqu’à 300 m.
+- **Chercher les dalles** : grille sur la carte (vert = déjà dans le dossier, rouge = à télécharger, gris = pas encore publiée par l’IGN) et bilan avec la taille estimée.
+- **Télécharger** : 4 dalles à la fois au plus, reprise d’une dalle interrompue (fichier `.part`), contrôle de la taille, attente si le serveur IGN est saturé, bouton « Relancer les échecs ». Les dalles complètes restent dans le dossier pour les routes suivantes.
+- **Fichier de tronçon** : à la fin, `<dossier des dalles>\troncons\<route>_<début>_<fin>.json` garde les choix (route, délimitation, largeur, dalles) ; l’extension QGIS le rouvre.
+- **Ouvrir un fichier de liens…** : télécharge aussi un fichier de liens (cartes.gouv.fr ou `liens_dalles_manquantes.txt` de l’extension) ; les liens autres que nuage sont écartés.
+- **Fabriquer le `.exe`** : voir `telechargeur/fabriquer_exe.py` (PyInstaller).
+
+---
+
+## 3. Extension QGIS pas à pas
 
 Ouvrir l’extension depuis le menu ou la barre d’outils (**LiDAR HD IGN Route**).
 
 ### Onglet « Route »
+0. **Ouvrir un tronçon…** : reprend les choix d’un fichier de tronçon du programme de téléchargement (route, délimitation, marge) et vérifie que toutes ses dalles sont dans le dossier local.
 1. **Département** : choisir le gestionnaire (ex. *81 — Tarn*).
 2. **Route** : sélectionner la route départementale dans la liste chargée depuis la BD TOPO (taper un numéro pour filtrer, bouton `↻` pour rafraîchir).
 3. **Fond de carte et repérage** :
@@ -46,7 +63,7 @@ Ouvrir l’extension depuis le menu ou la barre d’outils (**LiDAR HD IGN Route
 - **Découpage CivilCraft / éclaircissement** : possibilité de découper le nuage complet en fichiers d’au plus `N` points (ex. `500 000` points pour CivilCraft) ou d’éclaircir par maille (point le plus bas).
 
 ### Onglet « Sources et sorties »
-- **Dalles locales** : dossier contenant les dalles `.copc.laz` déjà téléchargées (sous-dossiers parcourus). *L’extension ne télécharge pas les dalles automatiquement* : si des dalles manquent, elle génère un fichier `liens_dalles_manquantes.txt` (une URL par ligne, format `cartes.gouv.fr`) et s’arrête proprement.
+- **Dalles locales** : dossier contenant les dalles `.copc.laz` déjà téléchargées (sous-dossiers parcourus). *L’extension ne télécharge rien* (c’est le rôle du programme de téléchargement) : si des dalles manquent, elle génère un fichier `liens_dalles_manquantes.txt` (une URL par ligne, format `cartes.gouv.fr`), à ouvrir avec le programme de téléchargement, et s’arrête proprement.
 - **MNT** : toujours calculé à partir du nuage de sol (triangulation) ; l’option « MNT IGN » a été retirée le 2026-11-29.
 - **Dossier de sortie** et formats cochables (nuage LAZ, MNT GeoTIFF, courbes de niveau), en **Lambert 93 (`EPSG:2154`)** ou **CC44 (`EPSG:3944`)**.
 
@@ -54,7 +71,7 @@ Cliquer sur **Lancer** : le calcul s’exécute en tâche de fond (annulable) et
 
 ---
 
-## 3. Fichiers produits
+## 4. Fichiers produits
 
 Chaque extraction crée un sous-dossier horodaté (ex. `D84_PR81-D84-U-4_23+0_a_81-D84-U-4_25+0_20261128-0020`) contenant :
 
@@ -72,7 +89,7 @@ Chaque extraction crée un sous-dossier horodaté (ex. `D84_PR81-D84-U-4_23+0_a_
 
 ---
 
-## 4. Limites et mises en garde
+## 5. Limites et mises en garde
 
 - **Classement automatique IGN (`IGN_AUTO_*`)** : certaines dalles n’ont pas fait l’objet d’un contrôle manuel ; vérifier les profils avant usage en conception détaillée.
 - **MNT interpolé** : le MNT reste une grille régulière qui adoucit les ruptures de pente nettes (bordures, fossés, fils d’eau) ; prévoir des lignes de rupture si nécessaire.
@@ -81,7 +98,7 @@ Chaque extraction crée un sous-dossier horodaté (ex. `D84_PR81-D84-U-4_23+0_a_
 
 ---
 
-## 5. Données et licence
+## 6. Données et licence
 
 - Données géographiques IGN (**LiDAR HD**, **BD TOPO**, **ADMIN EXPRESS**) diffusées sous **Licence Ouverte Etalab 2.0**.
 - Mention à conserver sur les sorties : **IGN – LiDAR HD**.

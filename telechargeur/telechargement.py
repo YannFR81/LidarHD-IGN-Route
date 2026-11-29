@@ -200,6 +200,8 @@ class Telechargement:
         """.part refusé par le serveur (416) : renommé s'il a la taille de la dalle, sinon supprimé et recommencé."""
         taille = taille_distante(url, ouvrir=self.ouvrir, timeout=self.timeout, arret=self._arret,
                                  pause_429=self.pause_429)
+        if self._arret.is_set():          # arrêt pendant une attente 429 : on garde le .part (Antigravity #138)
+            raise Arret()
         if taille is not None and taille == deja:
             os.replace(part, final)
             return

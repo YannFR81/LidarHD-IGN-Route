@@ -101,7 +101,7 @@ def test_chercher_puis_telecharger(app, tmp_path):
     assert (dossier / nom_ign("0620-6292")).read_bytes() == b"x" * 1000
     d = lire(e["troncon"])
     assert d["parametres"]["route"] == "D84" and d["largeur_telechargement"] == 300
-    assert d["dalles"] == ["0619-6292", "0620-6292", "0621-6292"]
+    assert d["dalles"] == ["0619-6292", "0620-6292"]          # 0621-6292 pas publiée : pas attendue dans QGIS
     assert e["troncon"].startswith(str(dossier / "troncons"))
     assert app.recherche["urls"] == []
 

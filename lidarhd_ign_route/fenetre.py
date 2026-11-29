@@ -8,7 +8,8 @@ from qgis.core import (
 from qgis.gui import QgsFileWidget, QgsMapLayerComboBox
 from qgis.PyQt.QtCore import Qt
 from qgis.PyQt.QtWidgets import (
-    QApplication, QCheckBox, QComboBox, QCompleter, QDialog, QDialogButtonBox, QDoubleSpinBox, QFormLayout, QGroupBox,
+    QApplication, QCheckBox, QComboBox, QCompleter, QDialog, QDialogButtonBox, QDoubleSpinBox, QFileDialog, QFormLayout,
+    QGroupBox,
     QHBoxLayout, QLabel, QMessageBox, QProgressBar, QPushButton, QStackedWidget, QTabWidget, QVBoxLayout, QWidget,
 )
 
@@ -84,6 +85,12 @@ class FenetreLidarRoute(QDialog):
     def _onglet_route(self):
         w = QWidget()
         form = QFormLayout(w)
+
+        bt_troncon = QPushButton("Ouvrir un tronçon…")
+        bt_troncon.setToolTip("Reprendre les choix (route, délimitation) d’un fichier de tronçon écrit par le "
+                              "programme de téléchargement, et vérifier que ses dalles sont dans le dossier")
+        bt_troncon.clicked.connect(lambda: self.ouvrir_troncon())
+        form.addRow("Tronçon téléchargé", bt_troncon)
 
         self.cb_dep = QComboBox()
         self.cb_dep.setEditable(True)
@@ -602,6 +609,99 @@ class FenetreLidarRoute(QDialog):
             self.outil.nettoyer()
         self._fin_clics()
 
+    # ------------------------------------------------------------------ fichier de tronçon (§12)
+    def ouvrir_troncon(self, chemin=None):
+        """Remplit la fenêtre avec les choix d'un fichier de tronçon (programme de téléchargement)."""
+        from . import troncon as T
+        from .dalles import dalles_locales
+        if not chemin:
+            base = self.fw_dalles.filePath()
+            depart = QgsSettings().value(CLE + "dossier_troncons", "") or (
+                os.path.join(base, T.DOSSIER) if base else "")
+            chemin, _f = QFileDialog.getOpenFileName(self, "Ouvrir un tronçon", depart,
+                                                     "Tronçons LiDAR HD (*.json);;Tous les fichiers (*.*)")
+            if not chemin:
+                return False
+        try:
+            d = T.lire(chemin)
+        except T.ErreurTroncon as e:
+            self._info(str(e), erreur=True)
+            return False
+        QgsSettings().setValue(CLE + "dossier_troncons", os.path.dirname(chemin))
+        v = T.valeurs_parametres(d)
+
+        # département et route (sans recharger les listes de la délimitation entre-temps)
+        i = self.cb_dep.findData(v["gestionnaire"])
+        if i >= 0:
+            self.cb_dep.setCurrentIndex(i)
+        else:
+            self.cb_dep.setEditText(v["gestionnaire"])
+        self.cb_route.blockSignals(True)
+        self.charger_routes()
+        self.cb_route.blockSignals(True)
+        i = self.cb_route.findText(v["route"])
+        if i < 0:
+            self.cb_route.blockSignals(False)
+            self._info("La route %s (%s) du tronçon n’est pas dans la liste de la Géoplateforme."
+                       % (v["route"], v["gestionnaire"]), erreur=True)
+            return False
+        self.cb_route.setCurrentIndex(i)
+        self.cb_route.blockSignals(False)
+        self.cb_mode.blockSignals(True)
+        self.cb_mode.setCurrentIndex(max(self.cb_mode.findData(v["mode"]), 0))
+        self.cb_mode.blockSignals(False)
+        self.pile.setCurrentIndex(self.pages[self.cb_mode.currentData()])
+        self._route_changee()          # recharge communes ou PR selon le mode
+
+        mode = v["mode"]
+        if mode == "communes":
+            for cb, code in ((self.cb_com_debut, v.get("commune_debut")), (self.cb_com_fin, v.get("commune_fin"))):
+                j = cb.findData(code)
+                if j >= 0:
+                    cb.setCurrentIndex(j)
+        elif mode == "pr":
+            for cb_sec, cb_pr, sp, cote in ((self.cb_sec_debut, self.cb_pr_debut, self.sp_abs_debut, "debut"),
+                                            (self.cb_sec_fin, self.cb_pr_fin, self.sp_abs_fin, "fin")):
+                j = cb_sec.findText(v.get("section_" + cote, ""))
+                if j >= 0:
+                    cb_sec.setCurrentIndex(j)
+                    self._remplir_pr(cb_sec, cb_pr)
+                j = cb_pr.findData(str(v.get("pr_" + cote, "")))
+                if j >= 0:
+                    cb_pr.setCurrentIndex(j)
+                sp.setValue(float(v.get("abscisse_" + cote, 0)))
+        elif mode == "clics":
+            self.points_clics = list(v.get("points_clics") or [])
+            self.scr_clics = v.get("scr_clics") or "EPSG:2154"
+            if len(self.points_clics) == 2:
+                self.lab_clics.setText("Début : %.1f ; %.1f\nFin : %.1f ; %.1f\n(%s, fichier de tronçon)" % (
+                    self.points_clics[0] + self.points_clics[1] + (self.scr_clics,)))
+        if "marge_extremites" in v:
+            self.sp_marge.setValue(v["marge_extremites"])
+
+        # dossier des dalles et contrôle de présence
+        dossier = self.fw_dalles.filePath() or d.get("dossier_dalles", "")
+        if not self.fw_dalles.filePath() and dossier:
+            self.fw_dalles.setFilePath(dossier)
+        locales = dalles_locales(dossier)
+        attendues = d.get("dalles") or []
+        manquantes = [n for n in attendues if n not in locales]
+        largeur_t = float(d.get("largeur_telechargement") or 0)
+        largeur = max(self.sp_gauche.value(), self.sp_droite.value()) if self.ck_asym.isChecked() \
+            else self.sp_largeur.value()
+        lignes = ["Tronçon ouvert : %s (%s) — %s." % (v["route"], v["gestionnaire"], MODES.get(mode, mode))]
+        if manquantes:
+            lignes.append("%d dalle(s) du tronçon absente(s) de %s : %s%s. Relance le programme de téléchargement."
+                          % (len(manquantes), dossier, ", ".join(manquantes[:8]), "…" if len(manquantes) > 8 else ""))
+        else:
+            lignes.append(("La dalle du tronçon est dans %s." % dossier) if len(attendues) == 1 else
+                          "Les %d dalles du tronçon sont dans %s." % (len(attendues), dossier))
+        if largeur_t and largeur > largeur_t:
+            lignes.append("Attention : corridor de %g m, plus large que les %g m téléchargés : des dalles "
+                          "pourront manquer." % (largeur, largeur_t))
+        self._info("\n".join(lignes), erreur=bool(manquantes) or (largeur_t and largeur > largeur_t))
+        return True
+
     # ------------------------------------------------------------------ paramètres
     def lire_parametres(self):
         asym = self.ck_asym.isChecked()
@@ -708,7 +808,8 @@ class FenetreLidarRoute(QDialog):
         if r.get("statut") == "dalles_manquantes":
             liens = r["fichiers"].get("liens")
             texte = ("%d dalle(s) manquante(s) dans %s : %s.\nLeurs liens de téléchargement sont dans :\n%s\n"
-                     "Télécharge-les dans ce dossier, puis relance." % (
+                     "Ouvre ce fichier avec le programme de téléchargement (bouton « Ouvrir un fichier de "
+                     "liens… »), puis relance." % (
                          len(r["manquantes"]), tache.p.dossier_dalles, ", ".join(r["manquantes"]), liens))
             self._info(texte, erreur=True)
             from . import couche_dalles

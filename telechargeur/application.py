@@ -345,7 +345,8 @@ class Application:
             nom = "".join(c if c.isalnum() or c in "+-_. " else "_" for c in nom)
             chemin = os.path.join(r["dossier"], T.DOSSIER, nom)
             try:
-                T.ecrire(chemin, T.contenu(r["parametres"], r["largeur"], [d["nom"] for d in r["dalles"]],
+                T.ecrire(chemin, T.contenu(r["parametres"], r["largeur"],
+                                           [d["nom"] for d in r["dalles"] if d["etat"] != "non publiée"],
                                            r["dossier"], r.get("libelles")))
                 self.troncon_ecrit = chemin
             except (OSError, T.ErreurTroncon) as e:

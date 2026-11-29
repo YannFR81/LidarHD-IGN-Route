@@ -1,5 +1,17 @@
 # Notes de suivi
 
+## 2026-11-29 (après-midi, suite) — Claude — relecture #136 appliquée, bouton « Ouvrir un tronçon… »
+- **Relecture Antigravity #136 / #138 appliquée** (774fb2e + ce commit) : réponse 416 sur un `.part` complet
+  ou trop long, verrou sur les erreurs et les mesures, progression de « Relancer les échecs », `.part` gardé si
+  l'arrêt survient pendant une attente 429.
+- **Bouton « Ouvrir un tronçon… »** (onglet Route) : lit le fichier de tronçon, règle département, route, mode,
+  communes / section + PR + abscisses / deux clics (Lambert 93), marge ; renseigne le dossier des dalles s'il
+  est vide ; signale les dalles absentes et un corridor plus large que la largeur téléchargée.
+- Le programme n'inscrit plus dans le tronçon les dalles « pas encore publiées » (QGIS les aurait toujours
+  dites manquantes). Message « dalles manquantes » de l'extension : renvoie au programme de téléchargement.
+- **Vérifié :** 83 tests OK ; `essais/essai_ouvrir_troncon.py` hors écran (PR, communes, clics, fichier refusé) OK.
+- **Non vérifié :** bouton dans la vraie fenêtre QGIS (recharger avec `reloadPlugin`) ; aucun vrai téléchargement.
+
 ## 2026-11-29 (après-midi) — Claude — programme de téléchargement (à relire par Antigravity)
 - **Fait** (commits d00a268 → af8f20c) :
   - `axe.construire_axe` / `coords_geojson` déplacés de `moteur.py` (partagés, sans QGIS) ;
