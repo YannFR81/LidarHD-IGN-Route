@@ -10,6 +10,7 @@ import os
 import shutil
 import threading
 import time
+import urllib.error
 import urllib.parse
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
@@ -17,6 +18,8 @@ from concurrent.futures import ThreadPoolExecutor
 SIMULTANES = 4
 BLOC = 1 << 20            # 1 Mo lu à la fois
 ESSAIS = 3                # tentatives par dalle (avec reprise)
+ATTENTES_429 = 12         # « trop de requêtes » (429) : attentes successives avant d'abandonner
+PAUSE_429 = 3.0           # s, si le serveur ne donne pas Retry-After
 ENTETES = {"User-Agent": "LidarHD-IGN-Route-telechargeur/0.1"}
 
 # états d'une dalle
@@ -50,12 +53,39 @@ def lire_liens(chemin):
     return list(dict.fromkeys(nuage)), ecartes
 
 
-def taille_distante(url, ouvrir=urllib.request.urlopen, timeout=60):
-    """Taille en octets annoncée par le serveur (requête HEAD), None si inconnue."""
+def est_429(e):
+    return isinstance(e, urllib.error.HTTPError) and e.code in (429, 503)
+
+
+def attente_429(e, rang):
+    """Secondes à attendre après un 429 / 503 : Retry-After du serveur, sinon de plus en plus long (≤ 30 s)."""
+    valeur = (getattr(e, "headers", None) or {}).get("Retry-After", "")
+    if str(valeur).strip().isdigit():
+        return min(float(valeur), 60.0)
+    return min(PAUSE_429 * (1 + rang), 30.0)
+
+
+def taille_distante(url, ouvrir=urllib.request.urlopen, timeout=60, arret=None, pause_429=None):
+    """Taille en octets annoncée par le serveur (requête HEAD), None si inconnue.
+
+    Le serveur IGN limite le nombre de requêtes (429 « Too Many Requests », vérifié le 2026-11-29) : on attend
+    et on réessaie.
+    """
     req = urllib.request.Request(url, method="HEAD", headers=ENTETES)
-    with ouvrir(req, timeout=timeout) as r:
-        n = r.headers.get("Content-Length")
-    return int(n) if n and n.isdigit() else None
+    for rang in range(ATTENTES_429 + 1):
+        try:
+            with ouvrir(req, timeout=timeout) as r:
+                n = r.headers.get("Content-Length")
+            return int(n) if n and n.isdigit() else None
+        except Exception as e:
+            if not est_429(e) or rang == ATTENTES_429:
+                raise
+            delai = attente_429(e, rang) if pause_429 is None else pause_429
+            if arret is not None:
+                if arret.wait(delai):
+                    return None
+            else:
+                time.sleep(delai)
 
 
 def place_libre(dossier):
@@ -71,7 +101,7 @@ class Telechargement:
     """
 
     def __init__(self, urls, dossier, simultanes=SIMULTANES, rappel=None, ouvrir=urllib.request.urlopen,
-                 timeout=120, essais=ESSAIS, pause=2.0):
+                 timeout=120, essais=ESSAIS, pause=2.0, pause_429=None):
         self.urls = list(dict.fromkeys(urls))
         self.dossier = dossier
         self.simultanes = max(1, min(int(simultanes), SIMULTANES))
@@ -80,6 +110,7 @@ class Telechargement:
         self.timeout = timeout
         self.essais = essais
         self.pause = pause
+        self.pause_429 = pause_429
         self._arret = threading.Event()
         self.etats = {}       # nom → état
         self.erreurs = {}     # nom → message
@@ -117,7 +148,8 @@ class Telechargement:
 
     def _une(self, url):
         nom = nom_fichier(url)
-        for essai in range(1, self.essais + 1):
+        essai, attentes = 1, 0
+        while essai <= self.essais:
             if self._arret.is_set():
                 self._signaler(nom, ARRETEE)
                 return
@@ -129,11 +161,24 @@ class Telechargement:
             except Arret:
                 self._signaler(nom, ARRETEE)
                 return
-            except Exception as e:   # réseau, délai, taille fausse : on retente en reprenant le .part
-                self.erreurs[nom] = "%s (essai %d/%d)" % (e, essai, self.essais)
-                if essai < self.essais and not self._arret.wait(self.pause * essai):
+            except Exception as e:
+                if est_429(e) and attentes < ATTENTES_429:
+                    # serveur saturé : on patiente sans compter un essai
+                    self.erreurs[nom] = "serveur IGN saturé (%s), nouvel essai" % e.code
+                    self._signaler(nom, A_FAIRE, *self._partiel(url))
+                    self._arret.wait(attente_429(e, attentes) if self.pause_429 is None else self.pause_429)
+                    attentes += 1
                     continue
+                # réseau, délai, taille fausse : on retente en reprenant le .part
+                self.erreurs[nom] = "%s (essai %d/%d)" % (e, essai, self.essais)
+                if essai < self.essais:
+                    self._arret.wait(self.pause * essai)
+                essai += 1
         self._signaler(nom, ARRETEE if self._arret.is_set() else ECHEC)
+
+    def _partiel(self, url):
+        part = self.chemin(url) + ".part"
+        return (os.path.getsize(part) if os.path.isfile(part) else 0), None
 
     def _taille_finale(self, url):
         n = os.path.getsize(self.chemin(url))

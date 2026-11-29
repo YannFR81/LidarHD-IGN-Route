@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LiDAR HD IGN Téléchargement</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="leaflet/leaflet.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<aside id="panneau">
+  <header>
+    <h1>LiDAR HD IGN Téléchargement</h1>
+    <p class="note">Trouve et télécharge toutes les dalles nuage d’une route, puis découpe-les dans QGIS.</p>
+  </header>
+
+  <section>
+    <h2>1. Route</h2>
+    <label>Département <select id="departement"></select></label>
+    <label>Route <select id="route" disabled><option value="">Choisis d’abord un département</option></select></label>
+    <button id="voir" class="secondaire" disabled>Voir la route sur la carte</button>
+  </section>
+
+  <section>
+    <h2>2. Délimitation</h2>
+    <label>Tronçon
+      <select id="mode">
+        <option value="entiere">Route entière</option>
+        <option value="pr">Entre deux PR</option>
+        <option value="communes">Entre deux communes</option>
+        <option value="clics">Deux clics sur la carte</option>
+      </select>
+    </label>
+    <div id="page-pr" class="page">
+      <div class="ligne"><span class="etiquette">Début</span>
+        <select id="section_debut"></select><select id="pr_debut"></select>
+        <input id="abscisse_debut" type="number" min="0" step="1" value="0" title="Abscisse en mètres"> m</div>
+      <div class="ligne"><span class="etiquette">Fin</span>
+        <select id="section_fin"></select><select id="pr_fin"></select>
+        <input id="abscisse_fin" type="number" min="0" step="1" value="0" title="Abscisse en mètres"> m</div>
+    </div>
+    <div id="page-communes" class="page">
+      <label>Commune de début <select id="commune_debut"></select></label>
+      <label>Commune de fin <select id="commune_fin"></select></label>
+    </div>
+    <div id="page-clics" class="page">
+      <p class="note" id="aide-clics">Clique le point de début, puis le point de fin, sur la carte (près de la route).</p>
+      <button id="effacer-clics" class="secondaire">Effacer les deux points</button>
+    </div>
+  </section>
+
+  <section>
+    <h2>3. Téléchargement</h2>
+    <div class="ligne">
+      <label class="court">Largeur <input id="largeur" type="number" min="5" max="1000" step="10" value="300"> m</label>
+      <span class="note">de chaque côté de l’axe</span>
+    </div>
+    <label>Dossier des dalles
+      <span class="ligne"><input id="dossier" type="text" placeholder="D:\LidarHD"><button id="parcourir" class="secondaire">Parcourir…</button></span>
+    </label>
+    <div class="ligne boutons">
+      <button id="chercher">Chercher les dalles</button>
+      <button id="liens" class="secondaire" title="Fichier de liens de cartes.gouv.fr ou de l’extension QGIS">Ouvrir un fichier de liens…</button>
+    </div>
+  </section>
+
+  <section id="resultat" hidden>
+    <h2 id="titre-resultat">Résultat</h2>
+    <p id="bilan"></p>
+    <ul id="alertes"></ul>
+    <label id="bloc-troncon">Fichier de tronçon (pour QGIS)
+      <input id="nom_troncon" type="text"></label>
+    <div class="ligne boutons">
+      <button id="telecharger" disabled>Télécharger</button>
+      <button id="arreter" class="danger" hidden>Arrêter</button>
+      <button id="relancer" class="secondaire" hidden>Relancer les échecs</button>
+    </div>
+    <div id="progression" hidden>
+      <div class="barre"><div id="barre"></div></div>
+      <p id="texte-progression" class="note"></p>
+      <ul id="en-cours"></ul>
+    </div>
+    <p id="fin" hidden></p>
+    <button id="ouvrir-dossier" class="secondaire" hidden>Ouvrir le dossier des dalles</button>
+  </section>
+
+  <p id="message" role="status"></p>
+  <footer class="note">YannFR81 — données IGN – LiDAR HD, Licence Ouverte Etalab 2.0 ; fonds © OpenStreetMap, photos IGN.</footer>
+</aside>
+<main id="carte"></main>
+<script src="leaflet/leaflet.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

@@ -17,6 +17,7 @@ CONTENU = {NUAGE_A: os.urandom(3 * 1024 * 1024 + 17), NUAGE_B: os.urandom(1024 *
 
 class Serveur(http.server.BaseHTTPRequestHandler):
     coupures = {}        # nom → nombre d'octets envoyés avant de couper (une fois)
+    refus = {}           # nom → nombre de réponses 429 « Too Many Requests » avant de servir
     requetes = []
 
     def log_message(self, *a):
@@ -25,7 +26,19 @@ class Serveur(http.server.BaseHTTPRequestHandler):
     def _nom(self):
         return self.path.rsplit("/", 1)[-1]
 
+    def _refuser(self):
+        nom = self._nom()
+        if Serveur.refus.get(nom):
+            Serveur.refus[nom] -= 1
+            self.send_response(429)
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+            return True
+        return False
+
     def do_HEAD(self):
+        if self._refuser():
+            return
         data = CONTENU.get(self._nom())
         if data is None:
             self.send_error(404)
@@ -38,6 +51,8 @@ class Serveur(http.server.BaseHTTPRequestHandler):
         nom = self._nom()
         data = CONTENU.get(nom)
         Serveur.requetes.append((nom, self.headers.get("Range")))
+        if self._refuser():
+            return
         if data is None:
             self.send_error(404)
             return
@@ -66,7 +81,7 @@ def serveur():
     srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Serveur)
     fil = threading.Thread(target=srv.serve_forever, daemon=True)
     fil.start()
-    Serveur.requetes, Serveur.coupures = [], {}
+    Serveur.requetes, Serveur.coupures, Serveur.refus = [], {}, {}
     yield "http://127.0.0.1:%d/telechargement/" % srv.server_address[1]
     srv.shutdown()
 
@@ -120,3 +135,12 @@ def test_echec_et_arret(serveur, tmp_path):
     t.arreter()
     assert t.lancer()[ARRETEE] == [NUAGE_A]
     assert not (tmp_path / NUAGE_A).exists()
+
+
+def test_serveur_sature_429(serveur, tmp_path):
+    Serveur.refus = {NUAGE_A: 3}
+    assert taille_distante(serveur + NUAGE_A, pause_429=0.01) == len(CONTENU[NUAGE_A])
+    Serveur.refus = {NUAGE_A: 5}
+    t = Telechargement([serveur + NUAGE_A], str(tmp_path), essais=1, pause_429=0.01)
+    assert t.lancer()[OK] == [NUAGE_A]          # les 429 ne consomment pas d'essai
+    assert (tmp_path / NUAGE_A).read_bytes() == CONTENU[NUAGE_A]

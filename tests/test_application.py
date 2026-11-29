@@ -1,0 +1,117 @@
+"""telechargeur.application : recherche des dalles et téléchargement, avec une fausse Géoplateforme."""
+
+import io
+import time
+
+import pytest
+
+from lidarhd_ign_route.dalles import emprise_dalle
+from lidarhd_ign_route.troncon import lire
+from telechargeur.application import Application, ErreurApplication, taille_lisible
+from telechargeur.lambert import depuis_lambert93
+
+
+def nom_ign(nom):
+    x, y = nom.split("-")
+    return "LHD_FXX_%s_%s_PTS_LAMB93_IGN69.copc.laz" % (x, y)
+
+
+class FausseGeoplateforme:
+    """Route de 2 km au milieu de la rangée 6292 ; la dalle 0621-6292 n'est pas publiée."""
+
+    def troncons(self, route, gestionnaire):
+        return [{"geom": {"type": "LineString", "coordinates": [[619500, 6291500], [621500, 6291500]]},
+                 "props": {}}]
+
+    def dalles(self, bbox):
+        res = []
+        for i in range(int(bbox[0] // 1000), int(bbox[2] // 1000) + 1):
+            for j in range(int(bbox[1] // 1000) + 1, int(bbox[3] // 1000) + 2):
+                nom = "%04d-%04d" % (i, j)
+                if nom != "0621-6292":
+                    res.append({"coordonnees_nw": nom, "url_npl": "https://ign.test/" + nom_ign(nom),
+                                "nombre_points": 1000})
+        return res
+
+
+class Reponse(io.BytesIO):
+    def __init__(self, data, code=200):
+        super().__init__(data)
+        self.status = code
+        self.headers = {"Content-Length": str(len(data))}
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *a):
+        self.close()
+
+
+def ouvrir(req, timeout=None):
+    return Reponse(b"" if req.get_method() == "HEAD" else b"x" * 1000) if req.get_method() != "HEAD" else \
+        type("H", (), {"headers": {"Content-Length": "1000"}, "__enter__": lambda s: s,
+                       "__exit__": lambda s, *a: None})()
+
+
+@pytest.fixture
+def app(tmp_path):
+    return Application(gp=FausseGeoplateforme(), chemin_reglages=str(tmp_path / "reglages.json"), ouvrir=ouvrir)
+
+
+def test_taille_lisible():
+    assert taille_lisible(None) == "taille inconnue"
+    assert taille_lisible(1536 * 1024 * 1024) == "1,5 Go"
+    assert taille_lisible(500) == "500 octets"
+
+
+def test_parametres_controles(app):
+    with pytest.raises(ErreurApplication):
+        app.parametres({"departement": "Tarn"})
+    with pytest.raises(ErreurApplication):
+        app.parametres({"departement": "Tarn", "route": "D84", "mode": "pr", "section_debut": "x"})
+    with pytest.raises(ErreurApplication):
+        app.parametres({"departement": "Tarn", "route": "D84", "mode": "clics", "clics": [[43.7, 2.0]]})
+    lon, lat = depuis_lambert93(619600, 6291500)
+    p = app.parametres({"departement": "Tarn", "route": "D84", "mode": "clics",
+                        "clics": [[lat, lon], [lat, lon + 0.01]]})
+    assert p.scr_clics == "EPSG:2154" and p.points_clics[0] == pytest.approx((619600, 6291500), abs=0.01)
+
+
+def test_chercher_puis_telecharger(app, tmp_path):
+    dossier = tmp_path / "LidarHD"
+    (dossier / "bloc").mkdir(parents=True)
+    (dossier / "bloc" / nom_ign("0619-6292")).write_bytes(b"deja")
+    res = app.chercher({"departement": "Tarn", "route": "D84", "mode": "entiere", "largeur": 300,
+                        "dossier": str(dossier)})
+    etats = {d["nom"]: d["etat"] for d in res["dalles"]}
+    assert etats == {"0619-6292": "présente", "0620-6292": "à télécharger", "0621-6292": "non publiée"}
+    # estimation calée sur la taille réelle (HEAD : 1000 octets pour 1000 points → 1 octet par point)
+    assert res["bilan"]["a_telecharger"] == 1 and res["bilan"]["octets"] == 1000
+    assert any("pas encore publiée" in a for a in res["alertes"])
+    assert len(res["dalles"][0]["coins"]) == 4 and res["axe"]
+    assert app.reglages()["dossier"] == str(dossier)
+
+    app.telecharger()
+    for _ in range(200):
+        if not app.en_cours():
+            break
+        time.sleep(0.02)
+    e = app.etat()
+    assert not e["en_cours"] and e["compte"] == {"téléchargée": 1}
+    assert (dossier / nom_ign("0620-6292")).read_bytes() == b"x" * 1000
+    d = lire(e["troncon"])
+    assert d["parametres"]["route"] == "D84" and d["largeur_telechargement"] == 300
+    assert d["dalles"] == ["0619-6292", "0620-6292", "0621-6292"]
+    assert e["troncon"].startswith(str(dossier / "troncons"))
+    assert app.recherche["urls"] == []
+
+
+def test_chercher_liens(app, tmp_path):
+    f = tmp_path / "liens.txt"
+    f.write_text("https://ign.test/%s\nhttps://ign.test/LHD_FXX_0619_6292_MNT_O_0M50_LAMB93_IGN69.tif\n"
+                 % nom_ign("0620-6292"), encoding="utf-8")
+    res = app.chercher_liens(str(f), str(tmp_path))
+    assert [d["nom"] for d in res["dalles"]] == ["0620-6292"] and res["bilan"]["a_telecharger"] == 1
+    assert any("écartés" in a for a in res["alertes"])
+    x0, y0, x1, y1 = emprise_dalle("0620-6292")
+    assert x1 > x0
