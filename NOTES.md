@@ -13,8 +13,9 @@
 - **Vérifié :** 91 tests OK ; essai réel hors écran sur le tronçon D81 (CC44, 500 000 points) : ok en 97 s, sol
   7 632 806 points / 16 fichiers, complet 11 703 050 points / 24 fichiers, végétation haute 2,7 M ; alerte « pas
   d'eau, de tablier ni de points virtuels » (juste sur ce tronçon).
-- **À faire :** capture de l'onglet « Corridor et points » du tutoriel à refaire (montre l'ancienne liste) ; essai
-  dans le vrai QGIS ; relecture anti avant de refaire la livraison.
+- **Relecture anti #156 : OK** ; cas limite corrigé (nuage complet seul sur une zone sans sol, cdf457a).
+- **Essayé par YannFR81 dans son QGIS : « c'est parfait ».** Capture de l'onglet « Corridor et points » du tutoriel
+  remplacée (12 classes et préréglages).
 
 
 ## 2026-11-30 (soir) — Claude — release v0.3.1, une seule release
