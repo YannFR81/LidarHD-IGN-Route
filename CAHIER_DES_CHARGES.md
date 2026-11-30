@@ -544,6 +544,10 @@ Chaque élément reçoit « conforme », « hors règle » (avec la règle et l'
 
 ### Questions ouvertes pour YannFR81
 
-1. V85 à utiliser pour les longueurs d'alignement entre courbes (90 km/h par défaut ?).
-2. Le diagnostic ARP doit-il aussi porter sur le dévers réel (mesuré sur le LiDAR) ou seulement sur la géométrie
-   en plan ?
+1. ~~V85~~ **Tranché : plusieurs choix** dans l'onglet (liste : 80, 90, 110 km/h, ou valeur saisie), 90 km/h
+   proposé d'office.
+2. ~~Dévers~~ **Tranché : les deux.** Diagnostic de la géométrie en plan **et** du **dévers réel** : pente
+   transversale de la chaussée mesurée sur le sol LiDAR (classes 2 et 66) à chaque profil de 10 m, comparée au
+   dévers ARP attendu pour le rayon de l'élément (toit 2,5 % si R ≥ Rdn, sinon 2,5 → 7 % linéaire en 1/R) ; écart
+   signalé par élément ; colonnes « dévers mesuré » et « dévers ARP » dans `elements_axe.csv` et le tableau des
+   profils.

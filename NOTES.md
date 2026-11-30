@@ -43,7 +43,8 @@
   L = max(2·l·|Δd| ; 6·R^0,4) en 2 voies ; progressivité 0,67 < R/R' < 1,5 ; arc ≥ 1/5 du développement ; LandXML
   Alignment/CoordGeom Line-Spiral-Curve, coordonnées en « Y X »). Chiffres non revérifiés par Claude.
 - **Décision YannFR81 : axe FIDÈLE** (colle à la route à 0,20 m ; ARP en diagnostic seulement). Phase 4 rédigée
-  au **§17** du cahier des charges ; 2 questions ouvertes (V85, dévers réel LiDAR).
+  au **§17** du cahier des charges. **Décisions YannFR81 :** V85 au choix (liste 80 / 90 / 110 ou saisie,
+  90 d'office) ; diagnostic en plan **et** du dévers réel mesuré sur le sol LiDAR. §17 entièrement tranché.
 - Ensuite : essai
   sur le tronçon D81 avec une dizaine de points relevés par YannFR81 (cas de référence avant tout code). (service en ligne ou dalles locales),
   intégration (onglet de l'extension ou outil séparé), essai sur le tronçon D81 avec points relevés par YannFR81.
