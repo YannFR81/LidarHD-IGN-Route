@@ -9,7 +9,11 @@
   changement de département (efface aussi le tracé de l'ancienne route) ; robuste si la carte n'est pas encore
   affichée (taille nulle → Leaflet prendrait le zoom maximal : nouvel essai toutes les 250 ms, zoom plafonné à 11).
 - **Vérifié :** 88 tests OK ; dans le navigateur intégré : Tarn au démarrage, Finistère (zoom 8), Haute-Corse
-  (zoom 9) ; `.exe` refabriqué. Pas encore envoyé sur GitHub ni dans une release.
+  (zoom 9), Bas-Rhin (zoom 9).
+- **Relecture anti #154 : OK** ; sa remarque appliquée (carte toujours trop petite après 5 s → pas de cadrage).
+  `.exe` recompilé **après** la relecture (demande YannFR81 : faire vérifier anti avant chaque compilation).
+  Pas encore envoyé sur GitHub ni dans une release. Rappel : Bas-Rhin / Haut-Rhin → 0 route tant que le
+  gestionnaire « Collectivité européenne d'Alsace » n'est pas géré (cahier v0.4, §13).
 
 
 ## 2026-11-29 (23 h) — Claude — dépôt GitHub public

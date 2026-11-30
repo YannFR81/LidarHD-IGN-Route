@@ -87,9 +87,9 @@ function cadrerDepartement(essai = 0) {
   if (!e) return;
   carte.invalidateSize();
   // carte pas encore affichée (taille nulle) : Leaflet calculerait le zoom maximal ; on réessaie un peu plus tard
-  if ((carte.getSize().x < 50 || carte.getSize().y < 50) && essai < 20) {
-    setTimeout(() => cadrerDepartement(essai + 1), 250);
-    return;
+  if (carte.getSize().x < 50 || carte.getSize().y < 50) {
+    if (essai < 20) setTimeout(() => cadrerDepartement(essai + 1), 250);
+    return;                           // toujours pas affichée après 5 s : on ne cadre pas (anti #154)
   }
   carte.fitBounds(e, { padding: [10, 10], maxZoom: 11 });
 }
