@@ -29,6 +29,11 @@
 - **Décision YannFR81 :** axe recalé en **DXF** (`axe_recale.dxf`, COVADIS) **et en KML** (`axe_recale.kml`, pour
   l'afficher dans cartes.gouv.fr) — après « oui, KML », « non, DXF », puis « si, KML dans cartes.gouv » ;
   confirmé « les deux ». **§16 entièrement tranché.** YannFR81 vérifie demain (2026-12-01) au travail.
+- **Plan validé par YannFR81 (proposé par anti, pont #179) :** phase 1 = cœur Python hors fenêtre (lecture WMTS
+  L93 en mémoire, profils, détection, lissage) + essai D81 contre ses points, arrêt si > 20 cm ; phase 2 = sorties
+  (GPKG 3 couches, DXF 3 calques, KML, CSV, rapport) ; phase 3 = onglet QGIS en tâche de fond, tests sur profils
+  fabriqués, recette D81 dans QGIS, relecture croisée. KML cartes.gouv.fr : styles simples, sans icône distante.
+- **En attente :** les ~10 points de référence de YannFR81 sur la D81 (Lambert 93, DXF ou couche QGIS).
 - Ensuite : essai
   sur le tronçon D81 avec une dizaine de points relevés par YannFR81 (cas de référence avant tout code). (service en ligne ou dalles locales),
   intégration (onglet de l'extension ou outil séparé), essai sur le tronçon D81 avec points relevés par YannFR81.
