@@ -1,5 +1,13 @@
 # Notes de suivi
 
+## 2026-11-30 (soir, fin) — Claude — release v0.4.0 (seule release)
+- Version 0.4.0 : deux nuages (sol 2 + 66 et complet aux 12 classes) + zoom sur le département ; `.exe` recompilé
+  après la relecture d'anti (#156) ; tutoriel et fichier de reprise mis à jour.
+- **Release v0.4.0** publiée (https://github.com/YannFR81/LidarHD-IGN-Route/releases/tag/v0.4.0, étiquette sur
+  c9bb583) : zip 0.4.0, `.exe`, TUTORIEL.html, INSTALLATION.txt ; empreintes SHA-256 identiques à `livraison/`.
+- Release v0.3.1 et étiquette `v0.3.1` supprimées (demande YannFR81 : une seule release).
+
+
 ## 2026-11-30 (soir, suite) — Claude — deux nuages : sol et complet (cahier §15)
 - **Demande YannFR81 :** pouvoir charger toute la classification ou choisir chaque classe ; deux nuages : un de
   sol (2 + 66, comme avant) et un complet ; pas de MNS (fait dans COVADIS / CivilCraft).
