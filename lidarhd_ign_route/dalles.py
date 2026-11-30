@@ -155,17 +155,32 @@ def expression_classes(classes):
     return " || ".join("Classification == %d" % int(c) for c in sorted(classes))
 
 
-def pipeline_dalle(source, polygone_wkt, classes, sortie, scr_sortie="EPSG:2154", threads=4):
-    """Pipeline PDAL : lecture COPC limitée au polygone (seuls les blocs utiles sont lus), tri par classe,
-    reprojection éventuelle, écriture LAZ 1.4."""
-    etapes = [
-        {"type": "readers.copc", "filename": source, "polygon": polygone_wkt, "threads": threads},
-        {"type": "filters.expression", "expression": expression_classes(classes)},
-    ]
+def _ecrivain(sortie, scr, where=None):
+    e = {"type": "writers.las", "filename": sortie, "compression": True, "minor_version": 4,
+         "dataformat_id": 6, "a_srs": scr, "forward": "all"}
+    if where:
+        e["where"] = where
+    return e
+
+
+def pipeline_dalle(source, polygone_wkt, classes, sortie, scr_sortie="EPSG:2154", threads=4,
+                   classes_complet=None, sortie_complet=None):
+    """Pipeline PDAL : lecture COPC limitée au polygone (seuls les blocs utiles sont lus), reprojection
+    éventuelle, tri par classe, écriture LAZ 1.4.
+
+    Avec ``classes_complet`` et ``sortie_complet`` : deux sorties depuis UNE SEULE lecture de la dalle
+    (cahier §15). PDAL n'exécute qu'une feuille par pipeline : les deux écrivains sont donc ENCHAÎNÉS, chacun
+    filtrant ses points par l'option « where » (un écrivain transmet tous les points à l'étape suivante).
+    """
+    etapes = [{"type": "readers.copc", "filename": source, "polygon": polygone_wkt, "threads": threads}]
     if scr_sortie != "EPSG:2154":
         etapes.append({"type": "filters.reprojection", "in_srs": "EPSG:2154", "out_srs": scr_sortie})
-    etapes.append({"type": "writers.las", "filename": sortie, "compression": True, "minor_version": 4,
-                   "dataformat_id": 6, "a_srs": scr_sortie, "forward": "all"})
+    if sortie_complet and classes_complet:
+        etapes.append(_ecrivain(sortie_complet, scr_sortie, expression_classes(classes_complet)))
+        etapes.append(_ecrivain(sortie, scr_sortie, expression_classes(classes)))
+    else:
+        etapes.append({"type": "filters.expression", "expression": expression_classes(classes)})
+        etapes.append(_ecrivain(sortie, scr_sortie))
     return {"pipeline": etapes}
 
 
@@ -182,6 +197,20 @@ def ecrire_json(pipeline, chemin):
     with open(chemin, "w", encoding="utf-8") as f:
         json.dump(pipeline, f, indent=1, ensure_ascii=False)
     return chemin
+
+
+def lire_comptes_classes(info_json):
+    """{classe: points} depuis la sortie JSON de « pdal info --stats --filters.stats.count=Classification »."""
+    import json as _json
+    d = _json.loads(info_json) if isinstance(info_json, str) else info_json
+    for st in d.get("stats", {}).get("statistic", []):
+        if st.get("name") == "Classification":
+            res = {}
+            for texte in st.get("counts", []):
+                valeur, _sep, n = str(texte).partition("/")
+                res[int(float(valeur))] = int(n)
+            return res
+    return {}
 
 
 def pipeline_decoupe(nuage, motif_sortie, max_points, scr):

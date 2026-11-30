@@ -24,9 +24,10 @@ from . import axe as A
 from .axe import coords_geojson as _coords, construire_axe, points_extraction  # noqa: F401 (_coords : fenetre)
 from .compat import enum, fetch_qgis
 from .dalles import (
-    eclaircir_plus_bas, ecrire_json, ecrire_liens, emprise_dalle, pipeline_dalle, pipeline_decoupe, pipeline_fusion,
-    repartir,
+    eclaircir_plus_bas, ecrire_json, ecrire_liens, emprise_dalle, lire_comptes_classes, pipeline_dalle,
+    pipeline_decoupe, pipeline_fusion, repartir,
 )
+from .parametres import CLASSES, CLASSES_SOL
 from .geoplateforme import ErreurGeoplateforme, Geoplateforme
 from .rapport import html_rapport, nom_dossier
 
@@ -323,21 +324,26 @@ def executer(p, entrees, tache=None, gp=None):
 
     temp = tempfile.mkdtemp(prefix="lidarhd_", dir=dossier)
     try:
-        # 3. nuage de sol, dalle par dalle
-        morceaux = []
+        # 3. nuage de sol (2 + 66) et, en option, nuage complet : une seule lecture par dalle (cahier §15)
+        complet = bool(getattr(p, "sortie_complet", False) and p.classes)
+        morceaux, morceaux_complet = [], []
         for i, (d, chemin) in enumerate(presentes):
-            avancer(5 + int(60 * i / len(presentes)), "Dalle %s (%d/%d)" % (d["coordonnees_nw"], i + 1, len(presentes)))
+            avancer(5 + int(55 * i / len(presentes)), "Dalle %s (%d/%d)" % (d["coordonnees_nw"], i + 1, len(presentes)))
             sortie = os.path.join(temp, "dalle_%s.laz" % d["coordonnees_nw"])
-            pipe = pipeline_dalle(chemin, d["_morceau"].asWkt(2), p.classes, sortie, scr)
+            sortie_c = os.path.join(temp, "complet_%s.laz" % d["coordonnees_nw"]) if complet else None
+            pipe = pipeline_dalle(chemin, d["_morceau"].asWkt(2), CLASSES_SOL, sortie, scr,
+                                  classes_complet=p.classes if complet else None, sortie_complet=sortie_c)
             lancer([exe["pdal"], "pipeline", ecrire_json(pipe, sortie + ".json")], tache)
             if p.eclaircir:
                 _eclaircir(sortie, p.pas_eclaircissement, scr)
             if os.path.exists(sortie) and nb_points(exe, sortie) > 0:
                 morceaux.append(sortie)
+            if complet and os.path.exists(sortie_c) and nb_points(exe, sortie_c) > 0:
+                morceaux_complet.append(sortie_c)
             resultat["dalles"].append(dict({k: v for k, v in d.items() if k != "_morceau"}, fichier=chemin))
         if not morceaux:
-            raise ErreurMoteur("Aucun point des classes %s dans le corridor." % "+".join(map(str, p.classes)))
-        avancer(66, "Fusion du nuage")
+            raise ErreurMoteur("Aucun point de sol (classes 2 + 66) dans le corridor.")
+        avancer(62, "Fusion du nuage de sol")
         nuage = os.path.join(dossier if p.sortie_nuage else temp, "nuage_sol.laz")
         if len(morceaux) == 1:
             shutil.copyfile(morceaux[0], nuage)
@@ -349,14 +355,18 @@ def executer(p, entrees, tache=None, gp=None):
             # deux dalles ; le minimum des minima par dalle est bien le minimum de la maille → résultat exact
             _eclaircir(nuage, p.pas_eclaircissement, scr)
         stats["points"] = nb_points(exe, nuage)
-        if p.max_points and stats["points"] > p.max_points:
-            avancer(72, "Découpage en fichiers de %s points" % "{:,}".format(p.max_points).replace(",", " "))
-            fichiers["nuage_decoupe"], decoupe = _decouper(exe, nuage, dossier, temp, p, scr, tache)
+        if p.max_points and p.sortie_nuage and stats["points"] > p.max_points:
+            avancer(66, "Découpage du nuage de sol en fichiers de %s points"
+                    % "{:,}".format(p.max_points).replace(",", " "))
+            fichiers["nuage_decoupe"], decoupe = _decouper(exe, nuage, dossier, temp, p, scr, tache, "nuage_sol")
             stats["fichiers_decoupe"] = len(decoupe)
             resultat["decoupe"] = [(os.path.basename(f), n) for f, n in decoupe]
-        elif p.max_points:
-            alertes.append("Le nuage compte déjà moins de %s points : pas de découpage nécessaire."
+        elif p.max_points and p.sortie_nuage:
+            alertes.append("Le nuage de sol compte déjà moins de %s points : pas de découpage nécessaire."
                            % "{:,}".format(p.max_points).replace(",", " "))
+        if complet:
+            _nuage_complet(exe, p, scr, dossier, temp, morceaux_complet, fichiers, stats, resultat, alertes,
+                           tache, avancer)
         stats["densite"] = stats["points"] / max(stats["surface_corridor"], 1.0)
         if p.sortie_nuage:
             fichiers["nuage"] = nuage
@@ -403,14 +413,47 @@ def executer(p, entrees, tache=None, gp=None):
     return resultat
 
 
-def _decouper(exe, nuage, dossier, temp, p, scr, tache):
-    """Découpe le nuage complet, SANS éclaircir, en fichiers voisins d'au plus p.max_points points chacun
+def _nuage_complet(exe, p, scr, dossier, temp, morceaux, fichiers, stats, resultat, alertes, tache, avancer):
+    """Fusion, comptage par classe et découpage éventuel du nuage complet (cahier §15)."""
+    if not morceaux:
+        alertes.append("Nuage complet : aucun point des classes %s dans le corridor."
+                       % "+".join(str(c) for c in sorted(p.classes)))
+        return
+    avancer(70, "Fusion du nuage complet")
+    chemin = os.path.join(dossier, "nuage_complet.laz")
+    if len(morceaux) == 1:
+        shutil.copyfile(morceaux[0], chemin)
+    else:
+        lancer([exe["pdal"], "pipeline", ecrire_json(pipeline_fusion(morceaux, chemin, scr),
+                                                      os.path.join(temp, "fusion_complet.json"))], tache)
+    fichiers["nuage_complet"] = chemin
+    avancer(72, "Comptage des points par classe")
+    comptes = lire_comptes_classes(lancer([exe["pdal"], "info", "--stats",
+                                           "--filters.stats.dimensions=Classification",
+                                           "--filters.stats.count=Classification", chemin], tache))
+    stats["points_complet"] = sum(comptes.values()) or nb_points(exe, chemin)
+    resultat["classes_complet"] = comptes
+    vides = [c for c in sorted(p.classes) if not comptes.get(c)]
+    if vides and comptes:
+        alertes.append("Nuage complet : aucun point pour la (les) classe(s) %s dans le corridor."
+                       % ", ".join("%d %s" % (c, CLASSES.get(c, "")) for c in vides))
+    if p.max_points and stats["points_complet"] > p.max_points:
+        avancer(74, "Découpage du nuage complet en fichiers de %s points"
+                % "{:,}".format(p.max_points).replace(",", " "))
+        fichiers["nuage_complet_decoupe"], decoupe = _decouper(exe, chemin, dossier, temp, p, scr, tache,
+                                                               "nuage_complet")
+        stats["fichiers_decoupe_complet"] = len(decoupe)
+        resultat["decoupe_complet"] = [(os.path.basename(f), n) for f, n in decoupe]
+
+
+def _decouper(exe, nuage, dossier, temp, p, scr, tache, nom="nuage_sol"):
+    """Découpe un nuage, SANS éclaircir, en fichiers voisins d'au plus p.max_points points chacun
     (CivilCraft : 500 000 par import) avec filters.chipper. Renvoie (dossier, [(fichier, points)])."""
-    sous = os.path.join(dossier, "nuage_decoupe_%dk" % (p.max_points // 1000))
+    sous = os.path.join(dossier, "%s_decoupe_%dk" % (nom, p.max_points // 1000))
     os.makedirs(sous, exist_ok=True)
     lancer([exe["pdal"], "pipeline", ecrire_json(
-        pipeline_decoupe(nuage, os.path.join(sous, "nuage_sol_#.laz"), p.max_points, scr),
-        os.path.join(temp, "decoupe.json"))], tache)
+        pipeline_decoupe(nuage, os.path.join(sous, nom + "_#.laz"), p.max_points, scr),
+        os.path.join(temp, "decoupe_%s.json" % nom))], tache)
     fichiers = sorted(os.path.join(sous, f) for f in os.listdir(sous) if f.endswith(".laz"))
     morceaux = [(f, nb_points(exe, f)) for f in fichiers]
     trop = [m for m in morceaux if m[1] > p.max_points]
@@ -481,6 +524,8 @@ def ajouter_au_projet(resultat, nom_groupe):
         couches.append(QgsRasterLayer(f["mnt"], "MNT"))
     if f.get("nuage"):
         couches.append(QgsPointCloudLayer(f["nuage"], "Nuage de sol", "pdal"))
+    if f.get("nuage_complet"):
+        couches.append(QgsPointCloudLayer(f["nuage_complet"], "Nuage complet", "pdal"))
     for c in couches:
         if c.isValid():
             projet.addMapLayer(c, False)

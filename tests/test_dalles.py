@@ -43,8 +43,28 @@ def test_pipeline_dalle_lambert93_sans_reprojection():
 
 def test_pipeline_dalle_cc44_reprojette():
     p = pipeline_dalle("d.laz", "POLYGON((0 0,1 0,1 1,0 0))", (2,), "s.laz", "EPSG:3944")["pipeline"]
-    assert p[2] == {"type": "filters.reprojection", "in_srs": "EPSG:2154", "out_srs": "EPSG:3944"}
-    assert p[-1]["a_srs"] == "EPSG:3944"
+    # reprojection avant le tri par classe
+    assert p[1] == {"type": "filters.reprojection", "in_srs": "EPSG:2154", "out_srs": "EPSG:3944"}
+    assert p[2]["type"] == "filters.expression" and p[-1]["a_srs"] == "EPSG:3944"
+
+
+def test_pipeline_dalle_deux_sorties_une_lecture():
+    p = pipeline_dalle("d.laz", "POLYGON((0 0,1 0,1 1,0 0))", (2, 66), "sol.laz", "EPSG:3944",
+                       classes_complet=(2, 3, 4, 5, 66), sortie_complet="complet.laz")["pipeline"]
+    # une seule lecture, une seule feuille (PDAL n'en exécute qu'une) : écrivains enchaînés filtrés par « where »
+    assert [e["type"] for e in p] == ["readers.copc", "filters.reprojection", "writers.las", "writers.las"]
+    complet, sol = p[2], p[3]
+    assert complet["filename"] == "complet.laz" and "Classification == 5" in complet["where"]
+    assert sol["filename"] == "sol.laz" and sol["where"] == "Classification == 2 || Classification == 66"
+    assert all("inputs" not in e and "tag" not in e for e in p)
+
+
+def test_lire_comptes_classes():
+    from lidarhd_ign_route.dalles import lire_comptes_classes
+    info = {"stats": {"statistic": [{"name": "Classification",
+                                      "counts": ["1.000000/80717", "2.000000/17592997", "66.000000/98"]}]}}
+    assert lire_comptes_classes(info) == {1: 80717, 2: 17592997, 66: 98}
+    assert lire_comptes_classes({"stats": {}}) == {}
 
 
 def test_pipeline_fusion():

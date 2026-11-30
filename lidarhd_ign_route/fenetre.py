@@ -9,13 +9,14 @@ from qgis.gui import QgsFileWidget, QgsMapLayerComboBox
 from qgis.PyQt.QtCore import Qt
 from qgis.PyQt.QtWidgets import (
     QApplication, QCheckBox, QComboBox, QDialog, QDialogButtonBox, QDoubleSpinBox, QFileDialog, QFormLayout, QGroupBox,
-    QHBoxLayout, QLabel, QMessageBox, QProgressBar, QPushButton, QRadioButton, QTabWidget, QVBoxLayout, QWidget,
+    QGridLayout, QHBoxLayout, QLabel, QMessageBox, QProgressBar, QPushButton, QRadioButton, QTabWidget, QVBoxLayout,
+    QWidget,
 )
 
 from .compat import enum, fetch_qgis, filtre_couches_lignes
 from .fonds import FONDS, ajouter_fond
 from .geoplateforme import ErreurGeoplateforme, Geoplateforme
-from .parametres import CLASSES, CLASSES_DEFAUT, LARGEUR_MAX, LARGEUR_MIN, MODES, SCR, Parametres
+from .parametres import CLASSES, CLASSES_DEFAUT, LARGEUR_MAX, LARGEUR_MIN, MODES, PRESETS, SCR, Parametres
 
 CLE = "lidarhd_ign_route/"
 
@@ -161,16 +162,32 @@ class FenetreLidarRoute(QDialog):
         f.addRow(self.lab_estimation)
         v.addWidget(g)
 
-        g = QGroupBox("Points à garder")
+        g = QGroupBox("Nuages de points")
         f = QFormLayout(g)
+        note = QLabel("Le nuage de sol garde toujours les classes 2 (sol) et 66 (points virtuels sous les ponts) ; "
+                      "le MNT et les courbes en sont tirés. Les classes ci-dessous servent au nuage complet "
+                      "(case « Nuage complet » de l’onglet Sources et sorties).")
+        note.setWordWrap(True)
+        f.addRow(note)
+        ligne = QHBoxLayout()
+        ligne.addWidget(QLabel("Nuage complet :"))
+        for nom_preset, classes_preset in PRESETS.items():
+            bt = QPushButton(nom_preset)
+            bt.setToolTip("Coche : %s" % (", ".join("%d %s" % (c, CLASSES[c]) for c in classes_preset) or "aucune classe"))
+            bt.clicked.connect(lambda _c=False, cl=classes_preset: self._appliquer_classes(cl))
+            ligne.addWidget(bt)
+        ligne.addStretch()
+        f.addRow(ligne)
+        grille = QGridLayout()
         self.ck_classes = {}
-        for num, nom in CLASSES.items():
+        for i, (num, nom) in enumerate(CLASSES.items()):
             ck = QCheckBox("%d — %s" % (num, nom))
             ck.setChecked(num in CLASSES_DEFAUT)
             self.ck_classes[num] = ck
-            f.addRow(ck)
+            grille.addWidget(ck, i % 6, i // 6)
+        f.addRow(grille)
         ligne = QHBoxLayout()
-        self.ck_eclaircir = QCheckBox("Éclaircir : un point (le plus bas) par maille de")
+        self.ck_eclaircir = QCheckBox("Éclaircir le nuage de sol : un point (le plus bas) par maille de")
         self.sp_pas = _spin(0.1, 50, 1.0, 0.1, 1)
         self.ck_eclaircir.toggled.connect(self.sp_pas.setEnabled)
         self.sp_pas.setEnabled(False)
@@ -179,7 +196,7 @@ class FenetreLidarRoute(QDialog):
         ligne.addStretch()
         f.addRow(ligne)
         ligne = QHBoxLayout()
-        self.ck_limite = QCheckBox("Découper aussi le nuage en fichiers de")
+        self.ck_limite = QCheckBox("Découper aussi les nuages en fichiers de")
         self.sp_limite = QDoubleSpinBox()
         self.sp_limite.setRange(10000, 50000000)
         self.sp_limite.setDecimals(0)
@@ -187,9 +204,10 @@ class FenetreLidarRoute(QDialog):
         self.sp_limite.setGroupSeparatorShown(True)
         self.sp_limite.setValue(500000)
         self.sp_limite.setSuffix(" points au plus")
-        self.ck_limite.setToolTip("Pour CivilCraft (500 000 points au plus par import) : le nuage de sol est découpé, "
-                                  "sans enlever aucun point, en fichiers voisins (dossier nuage_decoupe_500k) ; le "
-                                  "nuage complet et le MNT sont conservés.")
+        self.ck_limite.setToolTip("Pour CivilCraft (500 000 points au plus par import) : chaque nuage produit est "
+                                  "découpé, sans enlever aucun point, en fichiers voisins (dossiers "
+                                  "nuage_sol_decoupe_500k et nuage_complet_decoupe_500k) ; les nuages entiers et le "
+                                  "MNT sont conservés.")
         self.ck_limite.toggled.connect(self.sp_limite.setEnabled)
         self.sp_limite.setEnabled(False)
         ligne.addWidget(self.ck_limite)
@@ -220,8 +238,12 @@ class FenetreLidarRoute(QDialog):
         self.fw_sortie.setStorageMode(enum(QgsFileWidget, "StorageMode", "GetDirectory"))
         f.addRow("Dossier de sortie", self.fw_sortie)
 
-        self.ck_nuage = QCheckBox("Nuage de points (LAZ)")
+        self.ck_nuage = QCheckBox("Nuage de sol, classes 2 + 66 (LAZ)")
         f.addRow(self.ck_nuage)
+        self.ck_complet = QCheckBox("Nuage complet, classes cochées dans l’onglet Corridor et points (LAZ)")
+        self.ck_complet.setToolTip("Toute la classification choisie (végétation, bâti…) dans nuage_complet.laz ; "
+                                   "environ 2 à 3 fois plus de points que le sol seul")
+        f.addRow(self.ck_complet)
         ligne = QHBoxLayout()
         self.ck_mnt = QCheckBox("MNT (GeoTIFF), pas de")
         self.cb_pas_mnt = QComboBox()
@@ -488,6 +510,7 @@ class FenetreLidarRoute(QDialog):
             dossier_dalles=self.fw_dalles.filePath(),
             dossier_sortie=self.fw_sortie.filePath(),
             sortie_nuage=self.ck_nuage.isChecked(),
+            sortie_complet=self.ck_complet.isChecked(),
             sortie_mnt=self.ck_mnt.isChecked(),
             pas_mnt=self.cb_pas_mnt.currentData(),
             sortie_courbes=self.ck_courbes.isChecked(),
@@ -621,7 +644,7 @@ class FenetreLidarRoute(QDialog):
         s.setValue(CLE + "largeur_gauche", self.sp_gauche.value())
         s.setValue(CLE + "largeur_droite", self.sp_droite.value())
         s.setValue(CLE + "marge", self.sp_marge.value())
-        s.setValue(CLE + "classes", ",".join(str(n) for n, ck in self.ck_classes.items() if ck.isChecked()))
+        s.setValue(CLE + "classes_complet", ",".join(str(n) for n, ck in self.ck_classes.items() if ck.isChecked()))
         s.setValue(CLE + "dossier_dalles", self.fw_dalles.filePath())
         s.setValue(CLE + "dossier_sortie", self.fw_sortie.filePath())
         s.setValue(CLE + "pas_mnt", self.cb_pas_mnt.currentData())
@@ -633,8 +656,12 @@ class FenetreLidarRoute(QDialog):
         s.setValue(CLE + "pas_eclaircissement", self.sp_pas.value())
         s.setValue(CLE + "max_points", self.sp_limite.value())
 
+    def _appliquer_classes(self, classes):
+        for n, ck in self.ck_classes.items():
+            ck.setChecked(n in classes)
+
     def _cases(self):
-        return {"eclaircir": self.ck_eclaircir, "sortie_nuage": self.ck_nuage,
+        return {"eclaircir": self.ck_eclaircir, "sortie_nuage": self.ck_nuage, "sortie_complet": self.ck_complet,
                 "sortie_mnt": self.ck_mnt, "sortie_courbes": self.ck_courbes, "sortie_kml": self.ck_kml,
                 "limite": self.ck_limite}
 
@@ -648,11 +675,9 @@ class FenetreLidarRoute(QDialog):
         self.sp_gauche.setValue(f("largeur_gauche", 100))
         self.sp_droite.setValue(f("largeur_droite", 100))
         self.sp_marge.setValue(f("marge", 50))
-        classes = s.value(CLE + "classes", "")
-        if classes:
-            choisies = {int(c) for c in str(classes).split(",") if c.strip().isdigit()}
-            for n, ck in self.ck_classes.items():
-                ck.setChecked(n in choisies)
+        classes = s.value(CLE + "classes_complet", None)     # nouvelle clé (§15) : l'ancienne concernait le sol
+        if classes is not None:
+            self._appliquer_classes({int(c) for c in str(classes).split(",") if c.strip().isdigit()})
         self.fw_dalles.setFilePath(s.value(CLE + "dossier_dalles", ""))
         self.fw_sortie.setFilePath(s.value(CLE + "dossier_sortie", ""))
         i = self.cb_pas_mnt.findData(f("pas_mnt", 0.5))
@@ -662,7 +687,7 @@ class FenetreLidarRoute(QDialog):
         i = self.cb_scr.findData(s.value(CLE + "scr", "EPSG:2154"))
         self.cb_scr.setCurrentIndex(max(i, 0))
         defauts = {"eclaircir": False, "sortie_nuage": True, "sortie_mnt": True, "sortie_courbes": True,
-                   "sortie_kml": False,
+                   "sortie_kml": False, "sortie_complet": False,
                    "limite": False}
         for cle, ck in self._cases().items():
             ck.setChecked(str(s.value(CLE + cle, defauts[cle])).lower() == "true")

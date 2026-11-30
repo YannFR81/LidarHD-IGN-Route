@@ -1,5 +1,22 @@
 # Notes de suivi
 
+## 2026-11-30 (soir, suite) — Claude — deux nuages : sol et complet (cahier §15)
+- **Demande YannFR81 :** pouvoir charger toute la classification ou choisir chaque classe ; deux nuages : un de
+  sol (2 + 66, comme avant) et un complet ; pas de MNS (fait dans COVADIS / CivilCraft).
+- **Fait :** `parametres.py` : 12 classes LiDAR HD, `CLASSES_SOL`, `PRESETS`, `classes` = classes du nuage complet
+  (défaut : tout sauf 65), `sortie_complet` ; `dalles.pipeline_dalle` : UNE lecture par dalle, deux écrivains
+  **enchaînés** filtrés par `where` (PDAL n'exécute qu'une feuille par pipeline : les branches à deux écrivains
+  ne marchaient pas) ; `lire_comptes_classes` ; `moteur` : sol toujours 2 + 66 (MNT, courbes), `_nuage_complet`
+  (fusion, comptage par classe, découpage `nuage_complet_decoupe_500k`, alerte classes vides), découpage du sol dans
+  `nuage_sol_decoupe_500k` ; rapport : points par classe ; fenêtre : 12 cases en grille + 6 boutons de
+  préréglage, case « Nuage complet » (décochée par défaut), choix mémorisé sous la nouvelle clé `classes_complet`.
+- **Vérifié :** 91 tests OK ; essai réel hors écran sur le tronçon D81 (CC44, 500 000 points) : ok en 97 s, sol
+  7 632 806 points / 16 fichiers, complet 11 703 050 points / 24 fichiers, végétation haute 2,7 M ; alerte « pas
+  d'eau, de tablier ni de points virtuels » (juste sur ce tronçon).
+- **À faire :** capture de l'onglet « Corridor et points » du tutoriel à refaire (montre l'ancienne liste) ; essai
+  dans le vrai QGIS ; relecture anti avant de refaire la livraison.
+
+
 ## 2026-11-30 (soir) — Claude — release v0.3.1, une seule release
 - Version 0.3.1 (zoom sur le département) : `metadata.txt`, tutoriel (phrase sur le zoom) ; commits envoyés.
 - **Release v0.3.1** publiée (https://github.com/YannFR81/LidarHD-IGN-Route/releases/tag/v0.3.1) : zip 0.3.1,

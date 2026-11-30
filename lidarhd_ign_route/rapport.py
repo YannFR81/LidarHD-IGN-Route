@@ -39,9 +39,11 @@ def html_rapport(p, r):
     for cle, texte, fmt in (
         ("longueur_axe", "Longueur de l’axe", "%.0f m"),
         ("surface_corridor", "Surface du corridor", "%.2f ha"),
-        ("points", "Points extraits", "{:,}"),
-        ("densite", "Densité moyenne", "%.1f points/m²"),
-        ("fichiers_decoupe", "Nuage découpé (CivilCraft) en", "%d fichiers"),
+        ("points", "Points du nuage de sol (2 + 66)", "{:,}"),
+        ("densite", "Densité moyenne du sol", "%.1f points/m²"),
+        ("fichiers_decoupe", "Nuage de sol découpé (CivilCraft) en", "%d fichiers"),
+        ("points_complet", "Points du nuage complet", "{:,}"),
+        ("fichiers_decoupe_complet", "Nuage complet découpé (CivilCraft) en", "%d fichiers"),
         ("duree", "Durée du calcul", "%.0f s"),
     ):
         if s.get(cle) is not None:
@@ -55,12 +57,24 @@ def html_rapport(p, r):
         lignes += ["<li class='alerte'>%s</li>" % _e(a) for a in r["alertes"]]
         lignes.append("</ul>")
 
-    if r.get("decoupe"):
-        lignes.append("<h2>Nuage découpé pour CivilCraft (sans éclaircissement)</h2><table>"
-                      "<tr><th>Fichier</th><th>Points</th></tr>")
-        lignes += ["<tr><td>%s</td><td>%s</td></tr>" % (_e(f), _e("{:,}".format(n).replace(",", " ")))
-                   for f, n in r["decoupe"]]
+    if r.get("classes_complet"):
+        from .parametres import CLASSES
+        total = sum(r["classes_complet"].values()) or 1
+        lignes.append("<h2>Nuage complet : points par classe</h2><table>"
+                      "<tr><th>Classe</th><th>Points</th><th>Part</th></tr>")
+        lignes += ["<tr><td>%d — %s</td><td>%s</td><td>%s</td></tr>" % (
+            c, _e(CLASSES.get(c, "?")), _e("{:,}".format(n).replace(",", " ")),
+            _e(("%.1f %%" % (100.0 * n / total)).replace(".", ",")))
+            for c, n in sorted(r["classes_complet"].items())]
         lignes.append("</table>")
+
+    for cle, titre in (("decoupe", "Nuage de sol découpé pour CivilCraft (sans éclaircissement)"),
+                       ("decoupe_complet", "Nuage complet découpé pour CivilCraft")):
+        if r.get(cle):
+            lignes.append("<h2>%s</h2><table><tr><th>Fichier</th><th>Points</th></tr>" % _e(titre))
+            lignes += ["<tr><td>%s</td><td>%s</td></tr>" % (_e(f), _e("{:,}".format(n).replace(",", " ")))
+                       for f, n in r[cle]]
+            lignes.append("</table>")
 
     if r.get("dalles"):
         lignes.append("<h2>Dalles LiDAR HD utilisées</h2><table><tr><th>Dalle</th><th>Vol</th>"

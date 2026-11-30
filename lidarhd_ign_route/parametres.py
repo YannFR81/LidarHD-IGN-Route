@@ -10,14 +10,31 @@ MODES = {
     "axe": "Mon axe (couche ligne)",
 }
 
+# Les 12 classes du LiDAR HD de l'IGN (cahier des charges §15)
 CLASSES = {
+    1: "Non classé",
     2: "Sol",
-    66: "Points virtuels (sous les ponts)",
+    3: "Végétation basse (< 0,5 m)",
+    4: "Végétation moyenne (0,5 à 1,5 m)",
+    5: "Végétation haute (> 1,5 m)",
+    6: "Bâtiment",
     9: "Eau",
     17: "Tablier de pont",
-    6: "Bâti",
+    64: "Sursol pérenne",
+    65: "Artefacts",
+    66: "Points virtuels (sous les ponts)",
+    67: "Divers bâtis",
 }
-CLASSES_DEFAUT = (2, 66)
+CLASSES_SOL = (2, 66)                      # nuage de sol, base du MNT et des courbes (fixe)
+CLASSES_DEFAUT = tuple(c for c in CLASSES if c != 65)     # nuage complet : tout sauf les artefacts
+PRESETS = {                                # boutons de la fenêtre pour le nuage complet
+    "Tout sauf artefacts": CLASSES_DEFAUT,
+    "Tout": tuple(CLASSES),
+    "Terrain + ouvrages": (2, 9, 17, 66),
+    "Végétation": (3, 4, 5),
+    "Bâti": (6, 64, 67),
+    "Aucune": (),
+}
 
 SCR = {
     "EPSG:2154": "RGF93 v1 / Lambert-93",
@@ -49,7 +66,7 @@ class Parametres:
     largeur_droite: float = 100.0
     marge_extremites: float = 50.0
     # points
-    classes: tuple = CLASSES_DEFAUT
+    classes: tuple = CLASSES_DEFAUT      # classes du NUAGE COMPLET (le nuage de sol est toujours 2 + 66)
     eclaircir: bool = False
     pas_eclaircissement: float = 1.0
     max_points: int = 0       # > 0 : nuage découpé (sans éclaircir) en fichiers d'au plus ce nombre (CivilCraft : 500 000)
@@ -57,7 +74,8 @@ class Parametres:
     dossier_dalles: str = ""
     # sorties
     dossier_sortie: str = ""
-    sortie_nuage: bool = True
+    sortie_nuage: bool = True            # nuage de sol (2 + 66)
+    sortie_complet: bool = False         # nuage complet (classes choisies)
     sortie_mnt: bool = True
     pas_mnt: float = 0.5
     sortie_courbes: bool = True
@@ -97,13 +115,13 @@ class Parametres:
                 e.append("Largeur %s hors limites (%d à %d m)." % (nom, LARGEUR_MIN, LARGEUR_MAX))
         if self.marge_extremites < 0:
             e.append("La marge aux extrémités doit être positive.")
-        if not self.classes:
-            e.append("Coche au moins une classe de points.")
+        if self.sortie_complet and not self.classes:
+            e.append("Coche au moins une classe pour le nuage complet.")
         if self.max_points < 0:
             e.append("Le nombre maximal de points doit être positif.")
         if self.eclaircir and self.pas_eclaircissement <= 0:
             e.append("Le pas d’éclaircissement doit être positif.")
-        if not (self.sortie_nuage or self.sortie_mnt or self.sortie_courbes):
+        if not (self.sortie_nuage or self.sortie_complet or self.sortie_mnt or self.sortie_courbes):
             e.append("Coche au moins une sortie.")
         if self.sortie_courbes:
             if self.equidistance <= 0:
@@ -137,7 +155,9 @@ class Parametres:
             larg = "%g m de part et d’autre" % self.largeur_gauche
         else:
             larg = "%g m à gauche, %g m à droite" % (self.largeur_gauche, self.largeur_droite)
-        sorties = [s for s, ok in (("nuage LAZ", self.sortie_nuage), ("MNT %g m" % self.pas_mnt, self.sortie_mnt),
-                                   ("courbes %g/%g m" % (self.equidistance, self.maitresse), self.sortie_courbes)) if ok]
-        return "%s, %s ; corridor %s ; classes %s ; %s ; %s" % (
-            quoi, delim, larg, "+".join(str(c) for c in self.classes), ", ".join(sorties), self.scr_sortie)
+        sorties = [s for s, ok in (
+            ("nuage de sol 2+66", self.sortie_nuage),
+            ("nuage complet %s" % "+".join(str(c) for c in sorted(self.classes)), self.sortie_complet),
+            ("MNT %g m" % self.pas_mnt, self.sortie_mnt),
+            ("courbes %g/%g m" % (self.equidistance, self.maitresse), self.sortie_courbes)) if ok]
+        return "%s, %s ; corridor %s ; %s ; %s" % (quoi, delim, larg, ", ".join(sorties), self.scr_sortie)

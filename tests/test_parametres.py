@@ -53,8 +53,17 @@ def test_sorties_et_courbes():
         "L’équidistance des courbes maîtresses doit être ≥ celle des courbes."]
 
 
-def test_classes_obligatoires():
-    assert ok(classes=()).erreurs() == ["Coche au moins une classe de points."]
+def test_classes_obligatoires_pour_le_nuage_complet():
+    assert ok(classes=()).erreurs() == []                      # nuage complet non demandé
+    assert ok(classes=(), sortie_complet=True).erreurs() == ["Coche au moins une classe pour le nuage complet."]
+
+
+def test_classes_lidar_hd_et_preselections():
+    from lidarhd_ign_route.parametres import CLASSES, CLASSES_DEFAUT, CLASSES_SOL, PRESETS
+    assert sorted(CLASSES) == [1, 2, 3, 4, 5, 6, 9, 17, 64, 65, 66, 67]
+    assert CLASSES_SOL == (2, 66) and 65 not in CLASSES_DEFAUT and len(CLASSES_DEFAUT) == 11
+    assert all(set(v) <= set(CLASSES) for v in PRESETS.values())
+    assert "nuage complet 2+66" in ok(classes=(66, 2), sortie_complet=True).resume()
 
 
 def test_resume_largeur_symetrique_ou_non():

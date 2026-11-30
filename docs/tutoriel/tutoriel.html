@@ -176,7 +176,10 @@ Le dernier tronçon ouvert est repris tout seul la fois suivante.</p>
 <ul>
   <li><strong>Largeur</strong> de part et d’autre de l’axe (au plus la largeur téléchargée), ou largeurs différentes à
       gauche et à droite ; <strong>marge</strong> aux extrémités.</li>
-  <li><strong>Points à garder</strong> : 2 (sol) et 66 (points virtuels sous les ponts) par défaut ; 9, 17, 6 en option.</li>
+  <li><strong>Nuages de points</strong> : le nuage de sol garde toujours les classes 2 et 66 (base du MNT et des courbes) ;
+      les 12 classes du LiDAR HD se cochent pour le <strong>nuage complet</strong> (option de l’onglet « Sources et sorties »),
+      avec des boutons de préréglage (Tout sauf artefacts, Tout, Terrain + ouvrages, Végétation, Bâti, Aucune).
+      <em>La capture ci-dessus montre l’ancienne liste de 5 classes.</em></li>
   <li><strong>Découper aussi le nuage en fichiers de 500 000 points au plus</strong> : pour CivilCraft (aucun point
       perdu, le nuage complet est gardé).</li>
 </ul>
@@ -215,8 +218,9 @@ Le dernier tronçon ouvert est repris tout seul la fois suivante.</p>
 <h2 id="resultats">5. Les fichiers produits</h2>
 <table>
   <tr><th>Fichier</th><th>Contenu</th></tr>
-  <tr><td><code>nuage_sol.laz</code></td><td>Nuage de points du sol (classes choisies) dans le corridor.</td></tr>
-  <tr><td><code>nuage_decoupe_500k\</code></td><td>Le même nuage en fichiers de 500 000 points au plus (option CivilCraft).</td></tr>
+  <tr><td><code>nuage_sol.laz</code></td><td>Nuage de sol (classes 2 + 66) dans le corridor.</td></tr>
+  <tr><td><code>nuage_complet.laz</code></td><td>Nuage complet (classes cochées), en option ; le rapport donne les points par classe.</td></tr>
+  <tr><td><code>nuage_sol_decoupe_500k\</code>, <code>nuage_complet_decoupe_500k\</code></td><td>Les mêmes nuages en fichiers de 500 000 points au plus (option CivilCraft).</td></tr>
   <tr><td><code>mnt_0_5m.tif</code></td><td>MNT GeoTIFF triangulé à partir du nuage, découpé sur le corridor.</td></tr>
   <tr><td><code>courbes.gpkg</code>, <code>courbes.dxf</code></td><td>Courbes de niveau (calques COURBES et COURBES_MAITRESSES).</td></tr>
   <tr><td><code>axe.gpkg</code>, <code>axe.dxf</code></td><td>Axe ; dans le DXF : calques AXE, POINTS_EXTRACTION (DÉBUT/FIN), CORRIDOR.</td></tr>

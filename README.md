@@ -58,8 +58,8 @@ L’extension **ne choisit pas la route** : le département, la RD et la délimi
 ### Onglet « Corridor et points »
 - **Largeur du corridor** : de `5` à `1 000 m` de part et d’autre de l’axe (`100 m` par défaut), symétrique ou avec largeurs gauche / droite distinctes (dans le sens de l’axe).
 - **Marge aux extrémités** : prolongation aux bouts du tronçon (`50 m` par défaut).
-- **Points à garder** : classes **2 (Sol)** et **66 (Points virtuels sous les ponts)** cochées par défaut ; classes 9 (Eau), 17 (Tablier de pont) et 6 (Bâti) en option.
-- **Découpage CivilCraft / éclaircissement** : possibilité de découper le nuage complet en fichiers d’au plus `N` points (ex. `500 000` points pour CivilCraft) ou d’éclaircir par maille (point le plus bas).
+- **Nuages de points** : le **nuage de sol** garde toujours les classes **2 (Sol)** et **66 (Points virtuels)** ; le MNT et les courbes en sont tirés. En option, un **nuage complet** avec les classes cochées parmi les 12 du LiDAR HD (1 non classé, 2 sol, 3-4-5 végétation basse / moyenne / haute, 6 bâtiment, 9 eau, 17 tablier de pont, 64 sursol pérenne, 65 artefacts, 66 points virtuels, 67 divers bâtis), avec des boutons de préréglage (Tout sauf artefacts — par défaut —, Tout, Terrain + ouvrages, Végétation, Bâti, Aucune).
+- **Découpage CivilCraft / éclaircissement** : chaque nuage produit peut être découpé en fichiers d’au plus `N` points (ex. `500 000` pour CivilCraft) ; l’éclaircissement par maille (point le plus bas) ne concerne que le nuage de sol.
 
 ### Onglet « Sources et sorties »
 - **Dalles locales** : dossier contenant les dalles `.copc.laz` déjà téléchargées (sous-dossiers parcourus). *L’extension ne télécharge rien* (c’est le rôle du programme de téléchargement) : si des dalles manquent, elle génère un fichier `liens_dalles_manquantes.txt` (une URL par ligne, format `cartes.gouv.fr`), à ouvrir avec le programme de téléchargement, et s’arrête proprement.
@@ -78,7 +78,8 @@ Chaque extraction crée un sous-dossier horodaté (ex. `D84_PR81-D84-U-4_23+0_a_
 
 | Fichier | Contenu |
 |---|---|
-| `nuage_sol.laz` | Nuage de points extrait (format LAZ 1.4), et dossier `nuage_decoupe_*` si découpage activé |
+| `nuage_sol.laz` | Nuage de sol, classes 2 + 66 (LAZ 1.4), et dossier `nuage_sol_decoupe_*` si découpage activé |
+| `nuage_complet.laz` | Nuage complet, classes cochées (option), et dossier `nuage_complet_decoupe_*` si découpage activé |
 | `mnt_<pas>m.tif` | MNT GeoTIFF découpé exactement sur le corridor |
 | `courbes.gpkg` | Courbes de niveau 3D avec attribut `altitude` et indicateur `maitresse` |
 | `courbes.dxf` | Courbes de niveau 3D réparties sur les calques `COURBES` et `COURBES_MAITRESSES` |

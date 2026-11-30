@@ -94,8 +94,8 @@ placer un corridor, pas un axe de projet.
 
 ## 4. Points extraits
 
-- Classes par défaut : **2 (sol) + 66 (points virtuels sous les ponts)**. Cochables : 9 (eau), 17 (tablier de pont),
-  6 (bâti).
+- **Deux nuages** (§15) : **nuage de sol** (classes 2 + 66, fixe, base du MNT et des courbes) et, en option,
+  **nuage complet** avec les classes cochées parmi les 12 du LiDAR HD (défaut : toutes sauf 65 artefacts).
 - Découpage optionnel du nuage en fichiers de N points au plus (500 000 pour CivilCraft) : nuage complet conservé,
   aucun point perdu (choix YannFR81 du 2026-11-28, préféré à l'éclaircissement).
 - Éclaircissement optionnel : un point par maille de X m (point le plus bas), pour alléger.
@@ -312,3 +312,32 @@ où l'on choisit la route ; l'extension QGIS lit les dalles déjà téléchargé
   `axe.kml` à l'extraction ; programme de téléchargement : bouton
   « Exporter en KML (Google Earth) » après la recherche (`<dossier des dalles>\troncons\<tronçon>.kml`).
   Module commun `kml.py` (Python pur) ; conversion Lambert 93 → WGS84 `lambert.py`, identique à PROJ.
+
+## 15. Deux nuages : sol et complet (demande YannFR81 du 2026-11-30)
+
+Besoin : charger les dalles avec toute la classification, ou choisir chaque classe, en plus du nuage de sol.
+
+- **Nuage de sol** `nuage_sol.laz` : classes **2 + 66**, comme avant ; case « Nuage de sol (2 + 66) ». Le **MNT et
+  les courbes sont toujours calculés sur le sol** (2 + 66), quelles que soient les classes du nuage complet.
+- **Nuage complet** `nuage_complet.laz` : case « Nuage complet », **décochée par défaut** ; classes choisies parmi
+  les 12 classes LiDAR HD, classification conservée dans le fichier (affichage par classe dans QGIS) :
+
+  | Code | Classe | Code | Classe |
+  |---|---|---|---|
+  | 1 | Non classé | 9 | Eau |
+  | 2 | Sol | 17 | Tablier de pont |
+  | 3 | Végétation basse (< 0,5 m) | 64 | Sursol pérenne |
+  | 4 | Végétation moyenne (0,5–1,5 m) | 65 | Artefacts |
+  | 5 | Végétation haute (> 1,5 m) | 66 | Points virtuels |
+  | 6 | Bâtiment | 67 | Divers bâtis |
+
+  Préréglages en boutons : **Tout sauf artefacts** (défaut), **Tout**, **Terrain + ouvrages** (2, 66, 9, 17),
+  **Végétation** (3, 4, 5), **Bâti** (6, 64, 67), **Aucune**. Choix mémorisé.
+- **Découpage CivilCraft** (fichiers de N points au plus) : appliqué à chacun des deux nuages produits
+  (`nuage_sol_decoupe_500k/`, `nuage_complet_decoupe_500k/`).
+- **Éclaircissement** : seulement pour le nuage de sol (point le plus bas par maille n'a de sens que pour le sol).
+- **Rapport** : nombre de points par classe du nuage complet ; alerte si une classe cochée n'a aucun point dans le
+  corridor (ex. pas de pont → pas de classe 17).
+- Lecture de chaque dalle **une seule fois** (pipeline PDAL à deux sorties) pour ne pas doubler le temps.
+- Hors périmètre : **MNS** (fait dans COVADIS / CivilCraft ; à revoir plus tard) ; un fichier par groupe de classes.
+- Volume : le nuage complet compte environ 2 à 3 fois plus de points que le sol seul.
