@@ -10,6 +10,7 @@
   affichée (taille nulle → Leaflet prendrait le zoom maximal : nouvel essai toutes les 250 ms, zoom plafonné à 11).
 - **Vérifié :** 88 tests OK ; dans le navigateur intégré : Tarn au démarrage, Finistère (zoom 8), Haute-Corse
   (zoom 9), Bas-Rhin (zoom 9).
+- **Essayé par YannFR81 avec le .exe : « c'est parfait ».**
 - **Relecture anti #154 : OK** ; sa remarque appliquée (carte toujours trop petite après 5 s → pas de cadrage).
   `.exe` recompilé **après** la relecture (demande YannFR81 : faire vérifier anti avant chaque compilation).
   Pas encore envoyé sur GitHub ni dans une release. Rappel : Bas-Rhin / Haut-Rhin → 0 route tant que le
