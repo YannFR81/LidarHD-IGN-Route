@@ -27,8 +27,8 @@
   par YannFR81) ; le recalage ne change pas l'extraction.
 - **Décision YannFR81 :** seuil de réussite de l'essai **20 cm**.
 - **Décision YannFR81 :** axe recalé en **DXF** (`axe_recale.dxf`, COVADIS) **et en KML** (`axe_recale.kml`, pour
-  l'afficher dans cartes.gouv.fr) — après « oui, KML », « non, DXF », puis « si, KML dans cartes.gouv ».
-  **§16 entièrement tranché.**
+  l'afficher dans cartes.gouv.fr) — après « oui, KML », « non, DXF », puis « si, KML dans cartes.gouv » ;
+  confirmé « les deux ». **§16 entièrement tranché.** YannFR81 vérifie demain (2026-12-01) au travail.
 - Ensuite : essai
   sur le tronçon D81 avec une dizaine de points relevés par YannFR81 (cas de référence avant tout code). (service en ligne ou dalles locales),
   intégration (onglet de l'extension ou outil séparé), essai sur le tronçon D81 avec points relevés par YannFR81.
