@@ -1,5 +1,37 @@
 # Notes de suivi
 
+## 2026-11-30 (nuit) — Claude — RÉFLEXION : recaler l'axe BD TOPO sur l'axe réel (aucun code)
+- **Demande YannFR81 :** recaler l'axe (décalé de 1 à 3 m sur l'ortho HR 20 cm) avec un contrôle tous les 10 m.
+  Aucun développement avant validation de la démarche.
+- **Recherche (Claude + anti, pont #160 à #164) :** rien de clé en main (GitHub, IGN, CEREMA). Démarche retenue :
+  profils perpendiculaires tous les 10 m, détection du marquage blanc sur l'ortho 20 cm, contrôle par l'intensité
+  LiDAR HD, note de confiance, lissage du décalage, rejet des profils douteux. IA (FLAIR, SAM) écartée pour l'instant.
+- **Données utiles :** BD TOPO `precision_planimetrique` (2,5 / 3 / 5 / 9999 m) pour régler la largeur de recherche ;
+  BD ORTHO 20 cm : 0,5 à 1 m d'erreur selon le chantier.
+- **Décision YannFR81 :** l'axe visé est la **ligne médiane peinte, de préférence** (à défaut : milieu entre les
+  lignes de rive, puis bords d'enrobé).
+- ~~Décision YannFR81 : source de référence = LiDAR HD~~ **annulée** : YannFR81 constate que « le LiDAR HD n'a pas
+  d'axe lisible » (marquage médian invisible dans l'intensité). **La ligne médiane se cherche sur l'ortho 20 cm.**
+  Le LiDAR reste utile pour les bords de chaussée (cassures de pente du sol) : contrôle de vraisemblance et secours.
+- **Décision YannFR81 :** ortho lue en **dalles en ligne** (compris comme : tuiles 20 cm du serveur
+  IGN lues à la demande autour de l'axe, rien d'enregistré sur le disque ; à confirmer si autre sens).
+- **Décision YannFR81 :** intégration dans un **nouvel onglet** de l'extension LiDAR HD IGN Route.
+- **Toutes les décisions de principe sont prises.** Section **§16 du cahier des charges rédigée** (non commitée),
+  envoyée en relecture à anti (pont #171) ; **relecture anti #172 intégrée** (bande ± 6 m pour pointillés T1,
+  test d'alignement, saut jugé sur la tendance locale, plancher ± 6 m, créneaux / zébras, pas de cache disque).
+- **Vérifié (GetCapabilities 2026-11-30) :** couche `HR.ORTHOIMAGERY.ORTHOPHOTOS.L93`, grille `2154_10cm_6_20`,
+  niveau 20 = 0,20 m/px en Lambert 93 : pas de reprojection. Couverture du Tarn à vérifier à l'essai.
+- **Décision YannFR81 (précisée) :** garder les deux axes et les **superposer** (BD TOPO rouge, recalé d'une autre
+  couleur) ; **rien de tracé** pour l'axe recalé là où il n'est pas fiable (aucun remplissage par les voisins),
+  mais **un point tous les 10 m sur l'axe BD TOPO** à la place. **Axe du corridor : axe BD TOPO** (confirmé
+  par YannFR81) ; le recalage ne change pas l'extraction.
+- **Décision YannFR81 :** seuil de réussite de l'essai **20 cm**.
+- **Décision YannFR81 :** export KML de l'axe recalé (`axe_recale.kml`). **§16 entièrement tranché.**
+- Ensuite : essai
+  sur le tronçon D81 avec une dizaine de points relevés par YannFR81 (cas de référence avant tout code). (service en ligne ou dalles locales),
+  intégration (onglet de l'extension ou outil séparé), essai sur le tronçon D81 avec points relevés par YannFR81.
+
+
 ## 2026-11-30 (soir, fin) — Claude — release v0.4.0 (seule release)
 - Version 0.4.0 : deux nuages (sol 2 + 66 et complet aux 12 classes) + zoom sur le département ; `.exe` recompilé
   après la relecture d'anti (#156) ; tutoriel et fichier de reprise mis à jour.

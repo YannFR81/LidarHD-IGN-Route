@@ -1,4 +1,4 @@
-# LiDAR Routes — cahier des charges (v0.4 du 2026-11-29, à valider par YannFR81 ; v0.3 validée le 2026-11-29)
+# LiDAR Routes — cahier des charges (v0.4 du 2026-11-29, à valider par YannFR81 ; v0.3 validée le 2026-11-29 ; §16 recalage de l’axe tranché le 2026-11-30)
 
 Deux programmes qui travaillent ensemble autour d'une route départementale :
 
@@ -341,3 +341,144 @@ Besoin : charger les dalles avec toute la classification, ou choisir chaque clas
 - Lecture de chaque dalle **une seule fois** (pipeline PDAL à deux sorties) pour ne pas doubler le temps.
 - Hors périmètre : **MNS** (fait dans COVADIS / CivilCraft ; à revoir plus tard) ; un fichier par groupe de classes.
 - Volume : le nuage complet compte environ 2 à 3 fois plus de points que le sol seul.
+
+## 16. Recalage de l'axe sur la ligne médiane (projet, à valider par YannFR81 — réflexion du 2026-11-30)
+
+Constat de YannFR81 : l'axe BD TOPO, superposé à l'ortho HR 20 cm de l'IGN, est parfois décalé de la route réelle.
+C'est attendu : la BD TOPO donne pour chaque tronçon une `precision_planimetrique` de 2,5 m (5 m pour les
+tronçons peu précis, 9999 si inconnue). Besoin : **recaler l'axe sur la route réelle, avec un contrôle tous les
+10 m**. Recherche faite avec Antigravity (pont #160 à #170) : **aucun outil existant** (GitHub, IGN, CEREMA) ne
+recale un axe existant sur l'ortho ; les outils d'IA (FLAIR de l'IGN, SAM) donnent des surfaces et non un axe,
+et demandent une carte graphique. L'outil est donc à écrire.
+
+### Décisions de YannFR81 (2026-11-30)
+
+| Question | Décision |
+|---|---|
+| Axe recherché | **Ligne médiane peinte**, de préférence ; à défaut milieu entre les lignes de rive, puis milieu entre les bords d'enrobé |
+| Source qui donne l'axe | **Ortho HR 20 cm** (le marquage y montre la position exacte de la route) |
+| Rôle du LiDAR HD | **Contrôle et secours seulement** : le marquage n'est pas lisible dans le LiDAR HD ; il donne les bords de chaussée par les cassures de pente du sol |
+| Accès à l'ortho | **Dalles (tuiles) en ligne** du serveur IGN, lues à la demande autour de l'axe, rien enregistré sur le disque |
+| Emplacement | **Nouvel onglet** de l'extension QGIS |
+| Affichage | **Garder les deux axes et les superposer** : axe BD TOPO (rouge) et axe recalé (autre couleur) |
+| Zones non fiables | **Rien n'est tracé pour l'axe recalé** (pas de remplissage par les voisins) ; à la place, **un point tous les 10 m sur l'axe BD TOPO** montre la zone non recalée |
+| Axe du corridor | **Axe BD TOPO** (continu) ; l'axe recalé ne sert qu'à l'affichage et aux sorties |
+
+Conséquence à connaître : l'axe recalé aura la précision de l'ortho, **0,5 à 1 m** selon le chantier (plus en
+relief et près des raccords entre prises de vue). C'est bien mieux que les 2,5 m de la BD TOPO, sans être un
+levé topographique.
+
+### Entrée
+
+- L'axe du tronçon déjà défini dans l'onglet « Tronçon » (fichier de tronçon ou « Mon axe »), en Lambert 93.
+- Les dalles LiDAR HD locales du tronçon (déjà présentes pour l'extraction).
+- Une connexion internet pour l'ortho. **Exception assumée au §5** (« l'extension ne télécharge rien ») : les
+  tuiles d'ortho sont lues en mémoire et jamais enregistrées ; les dalles LiDAR restent lues en local seulement.
+
+### Lecture de l'ortho
+
+- Service WMTS de la Géoplateforme (`data.geopf.fr/wmts`), couche **`HR.ORTHOIMAGERY.ORTHOPHOTOS.L93`**, grille
+  **Lambert 93** `2154_10cm_6_20`, **niveau 20 = 0,20 m par pixel** (vérifié dans le GetCapabilities le
+  2026-11-30) : même système que le LiDAR et l'axe, aucune reprojection. Secours : couche
+  `HR.ORTHOIMAGERY.ORTHOPHOTOS` en Web Mercator (`PM_6_19`, niveau 19 ≈ 0,21 m au sol dans le Tarn).
+  **Couverture réelle du niveau 20 dans le Tarn à vérifier au premier essai.**
+- Requêtes `GetTile` directes ; tuiles JPEG décodées en mémoire par Qt (aucune bibliothèque à ajouter) ; cache
+  en mémoire (environ 200 tuiles, 40 Mo) pour ne demander chaque tuile qu'une fois ; **tout cache disque
+  désactivé** (ni cache GDAL, ni cache réseau Qt sur disque).
+- Réseau par les réglages de QGIS (proxy compris) ; limites d'usage de la Géoplateforme respectées (§13) ;
+  arrêt propre avec message si le réseau ou le service manque.
+- Date de prise de vue de l'ortho écrite dans le rapport quand le service la donne (une route refaite après la
+  prise de vue ne peut pas être recalée).
+
+### Principe
+
+1. **Profils** perpendiculaires à l'axe BD TOPO **tous les 10 m** (pas réglable), sur une largeur de recherche
+   de ± 3 × `precision_planimetrique` du tronçon (± 7,5 m pour 2,5 m ; au moins ± 6 m, au plus ± 15 m ; ± 10 m
+   si la précision est inconnue).
+2. **Recherche de la ligne médiane sur l'ortho** : la peinture est claire et peu colorée sur un enrobé sombre.
+   Pour ne pas manquer les pointillés (ligne axiale courante T1 : traits de 3 m, vides de 10 m), chaque profil
+   regarde une bande le long de la route d'environ **± 6 m** autour du profil, pas une seule ligne de pixels.
+   Une peinture d'axe est **fine en travers et alignée dans le sens de la route** : ce test écarte passages
+   piétons, flèches, écritures et tranchées rebouchées claires. On garde la ligne qui passe ce test la plus
+   proche du milieu de la chaussée vue sur l'ortho.
+3. **À défaut de ligne médiane** : deux lignes de rive trouvées → milieu ; sinon les deux bords d'enrobé sur
+   l'ortho → milieu ; sinon les bords de chaussée du LiDAR → milieu.
+4. **Contrôle par le LiDAR HD** : les bords de chaussée sont cherchés sur le même profil dans le sol (classes 2
+   et 66) par cassure de pente (accotement, fossé, talus, bordure). Une ligne médiane trouvée trop loin du milieu
+   de ces bords (seuil de départ 1,5 m, à régler à l'essai) est marquée douteuse.
+5. **Note de confiance** pour chaque profil (contraste de la peinture, accord avec le LiDAR, accord avec les
+   profils voisins).
+6. **Lissage et rejet** : un profil est douteux s'il s'écarte de plus de 0,5 m (valeur de départ) de la droite
+   joignant ses deux voisins à 10 m ; on compare ainsi à la **tendance locale**, car en virage l'axe BD TOPO
+   coupe la courbe et le décalage peut changer vite sans erreur (seuil brut d'environ 1 m en courbe serrée, à
+   régler à l'essai) ; les profils douteux sont écartés et **jamais remplacés** (décision YannFR81) : ils restent
+   dans le tableau.
+7. **Axe recalé** : les profils fiables qui se suivent (tous les 10 m) sont reliés en ligne ; l'axe recalé est
+   donc **interrompu** là où il n'est pas fiable (une ligne par portion fiable). Une portion d'un seul profil
+   isolé n'est pas tracée.
+8. **Zones non fiables** : un **point tous les 10 m posé sur l'axe BD TOPO**, à l'abscisse de chaque profil non
+   fiable, avec la raison (carrefour, ombre, pas de marquage, désaccord LiDAR…).
+
+### Cas particuliers (signalés, jamais traités en silence)
+
+- **Carrefours, giratoires, îlots, zones de tourne-à-gauche** : la ligne médiane n'est plus au centre ;
+  profils marqués « carrefour », non recalés (points sur l'axe BD TOPO).
+- **Double ligne continue ou ligne mixte** : milieu des deux traits.
+- **Créneaux de dépassement, routes à 3 voies, zébras** : marquage complexe au centre, signalé comme les
+  carrefours.
+- **Ombres d'arbres, véhicules, marquage effacé** : note faible → recours aux lignes de rive ou au LiDAR ; sinon non recalé.
+- **Ponts et sous-bois denses** : pas de LiDAR de sol fiable ; ortho seule, signalé.
+- **Route sans marquage** (étroite) : milieu des bords, signalé dans le tableau pour chaque profil.
+- **Longue zone sans aucun profil fiable** (plus de 100 m, valeur de départ) : listée dans le rapport.
+
+### Onglet « Recalage de l'axe »
+
+- Case **« Recaler l'axe sur la ligne médiane (ortho IGN 20 cm) »**, décochée par défaut.
+- Réglages : pas des profils (10 m), largeur de recherche (automatique d'après la BD TOPO, ou en mètres).
+- Bouton **« Recaler l'axe »** indépendant de l'extraction, pour voir le résultat sur la carte avant de lancer.
+- Le corridor de l'extraction reste sur l'**axe BD TOPO** (décision YannFR81) : le recalage ne change pas
+  l'extraction.
+
+### Sorties (dans le dossier du tronçon)
+
+| Fichier | Contenu |
+|---|---|
+| `axe_recale.gpkg` | couche **axe recalé** (portions fiables seulement) + couche **points recalés** tous les 10 m + couche **points non recalés** (sur l'axe BD TOPO, tous les 10 m, avec la raison) |
+| `axe_recale.dxf` | mêmes trois éléments, chacun sur son calque, distincts du calque de l'axe BD TOPO |
+| `axe_recale.kml` | axe recalé (portions fiables) et points non recalés, en WGS84 pour Google Earth |
+| `decalages_axe.csv` | un profil par ligne : abscisse, X et Y BD TOPO, X et Y recalés (vides si non fiable), décalage (+ à droite), méthode (médiane / rives / enrobé / LiDAR / non recalé), note de confiance, raison |
+| Rapport HTML | décalage moyen et maximal, part des profils par méthode, carte des écarts, points à vérifier à l'œil, écart ortho / LiDAR mesuré sur les parties droites |
+
+Les couches sont ajoutées au projet QGIS, **superposées** : axe BD TOPO en rouge (comme aujourd'hui), axe recalé
+d'une autre couleur (vert par défaut), points non recalés en orange sur l'axe BD TOPO.
+
+### Essai de référence avant tout développement de l'onglet
+
+- Tronçon **D81 (Tarn, mode clics, `D81_clics_20261129-2120.json`, environ 1,35 km, environ 135 profils)**.
+- **YannFR81 relève sur l'ortho une dizaine de points de la ligne médiane** (dont un en courbe, un à l'ombre,
+  un près d'un carrefour s'il y en a).
+- L'essai est un script hors fenêtre ; il est réussi si l'outil retrouve ces points **à 20 cm près** (seuil
+  validé par YannFR81) et signale bien les profils douteux. Un écart sur un point de référence = arrêt et
+  analyse avant d'écrire l'onglet.
+- Le même essai mesure l'écart entre la ligne médiane de l'ortho et le milieu des bords LiDAR.
+
+### Hors périmètre
+
+- Détection par IA (FLAIR, SAM) : écartée pour l'instant (carte graphique, pas de classe « route »).
+- Recalage en altitude : l'axe recalé reste en plan ; le profil en long se fait comme aujourd'hui sur le MNT.
+- Mise à jour de la BD TOPO à l'IGN (signalement possible par l'utilisateur, hors outil).
+
+### Questions ouvertes pour YannFR81
+
+1. ~~Axe du corridor~~ **Tranché : axe BD TOPO.** Axe recalé en sortie à part, superposé, rien de tracé là où il
+   n'est pas fiable, points tous les 10 m sur l'axe BD TOPO à la place.
+2. ~~Seuil de réussite de l'essai~~ **Tranché : 20 cm** (un pixel de l'ortho).
+3. ~~Export KML~~ **Tranché : oui.** `axe_recale.kml` (portions fiables de l'axe recalé, points non recalés),
+   en WGS84 pour Google Earth, avec le module commun `kml.py` (§14) ; case « Axe recalé en KML (Google Earth) ».
+
+**Toutes les questions du §16 sont tranchées.** Prochaine étape : YannFR81 relève une dizaine de points de la
+ligne médiane sur la D81, puis essai de référence (script hors fenêtre).
+
+Relecture Antigravity du 2026-11-30 (pont #172) intégrée : plancher de largeur, bande de ± 6 m pour les
+pointillés T1, test d'alignement contre les faux blancs, contrôle du saut par rapport à la tendance locale,
+créneaux et zébras, couche Lambert 93, cache disque désactivé.
