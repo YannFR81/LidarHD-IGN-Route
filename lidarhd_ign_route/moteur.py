@@ -537,3 +537,360 @@ def ajouter_au_projet(resultat, nom_groupe):
             projet.addMapLayer(c, False)
             groupe.addLayer(c)
     return couches
+
+
+# ----------------------------------------------------------------------------------------------- recalage axe (§16)
+def charger_sol_lidar_local(dossier_dalles, lignes, marge=18.0):
+    """Lit les points sol (classes 2 et 66) des dalles LAZ locales autour de l'axe (aucun téléchargement)."""
+    if not dossier_dalles or not os.path.isdir(dossier_dalles) or not lignes:
+        return None
+    try:
+        import json
+        import numpy as np
+        import pdal
+    except ImportError:
+        return None
+
+    from . import dalles as D
+    noms = D.dalles_proches(lignes, marge)
+    fichiers = [D.fichier_local(dossier_dalles, nom) for nom in sorted(noms)]
+    fichiers = [f for f in fichiers if f]
+    if not fichiers:
+        return None
+
+    xs_all, ys_all, zs_all = [], [], []
+    poly_wkt = corridor(lignes, marge, marge).asWkt()
+    for chemin in fichiers:
+        for reader in (
+            {"type": "readers.copc", "filename": chemin, "polygon": poly_wkt, "threads": 4},
+            {"type": "readers.las", "filename": chemin},
+        ):
+            try:
+                pipe_def = {
+                    "pipeline": [
+                        reader,
+                        {"type": "filters.expression", "expression": "Classification == 2 || Classification == 66"},
+                        {"type": "filters.reprojection", "out_srs": "EPSG:2154"},
+                    ]
+                }
+                if reader["type"] == "readers.las":
+                    all_pts = [pt for l in lignes for pt in l]
+                    xmin = min(pt[0] for pt in all_pts) - marge
+                    xmax = max(pt[0] for pt in all_pts) + marge
+                    ymin = min(pt[1] for pt in all_pts) - marge
+                    ymax = max(pt[1] for pt in all_pts) + marge
+                    pipe_def["pipeline"].insert(1, {"type": "filters.crop", "bounds": f"([{xmin},{xmax}],[{ymin},{ymax}])"})
+                p = pdal.Pipeline(json.dumps(pipe_def))
+                p.execute()
+                if p.arrays:
+                    arr = p.arrays[0]
+                    if len(arr) > 0:
+                        xs_all.append(arr["X"])
+                        ys_all.append(arr["Y"])
+                        zs_all.append(arr["Z"])
+                break
+            except Exception:
+                continue
+    if not xs_all:
+        return None
+    return np.concatenate(xs_all), np.concatenate(ys_all), np.concatenate(zs_all)
+
+
+def executer_recalage(p, entrees, pas=10.0, demi_largeur=None, tache=None, params_arp=None):
+    """Recale l'axe BD TOPO sur l'ortho 20 cm en mémoire et écrit les sorties §16 (et §17 si params_arp)."""
+    from .ortho_wmts import LecteurOrthoWMTS
+    from .recalage_axe import ResultatRecalage, recaler_axe
+    from .sorties_recalage import exporter_recalage
+
+    if tache:
+        tache.etape = "Construction de l’axe BD TOPO"
+        tache.setProgress(5)
+
+    gp = Geoplateforme(fetch_qgis)
+    alertes = []
+    lignes = construire_axe(p, gp, entrees, alertes)
+    if not lignes:
+        raise ErreurMoteur("Aucun sommet sur l’axe à recaler.")
+    if tache and tache.isCanceled():
+        raise Annulation()
+
+    horodatage = time.strftime("%Y%m%d-%H%M")
+    dossier = os.path.join(p.dossier_sortie, nom_dossier(p, horodatage) + "_recalage")
+    os.makedirs(dossier, exist_ok=True)
+    exe = outils()
+
+    # Sauvegarde de l'axe BD TOPO superposé (pour comparaison rouge / vert dans QGIS)
+    gpkg_bd = os.path.join(dossier, "axe_bdtopo.gpkg")
+    ecrire_gpkg(gpkg_bd, "axe", [transformer(ligne_qgs(l), p.scr_sortie) for l in lignes],
+                p.scr_sortie, "LineString")
+
+    lecteur = LecteurOrthoWMTS(fetch=fetch_qgis, max_tuiles=200)
+    prec = (demi_largeur / 3.0) if (demi_largeur and demi_largeur > 0) else 2.5
+    sol_lidar = charger_sol_lidar_local(p.dossier_dalles, lignes, marge=max(18.0, prec * 3.0 + 4.0))
+    if sol_lidar is None:
+        alertes.append("Dalles LiDAR locales absentes : contrôle LiDAR (1,5 m) et dévers réel non calculés.")
+
+    if tache:
+        tache.etape = "Recalage sur l’ortho HR 20 cm"
+        tache.setProgress(20)
+
+    tous_profils = []
+    toutes_portions = []
+    decalage_s = 0.0
+    for idx, ligne in enumerate(lignes):
+        if tache and tache.isCanceled():
+            raise Annulation()
+        res_l = recaler_axe(ligne, lecteur, precision_planimetrique=prec, pas=pas, lidar_points_sol=sol_lidar)
+        for pr in res_l.profils:
+            pr.abscisse += decalage_s
+            tous_profils.append(pr)
+        toutes_portions.extend(res_l.portions)
+        if res_l.profils:
+            decalage_s = tous_profils[-1].abscisse + pas
+        if tache:
+            tache.setProgress(20 + int(60 * (idx + 1) / len(lignes)))
+
+    resultat = ResultatRecalage(profils=tous_profils, portions=toutes_portions)
+    if tache:
+        tache.etape = "Écriture des sorties (GPKG, DXF, KML, CSV, HTML)"
+        tache.setProgress(85)
+
+    sorties = exporter_recalage(
+        dossier, p.route or "axe", resultat,
+        scr=p.scr_sortie, exe_ogr2ogr=exe["ogr2ogr"],
+    )
+    sorties["axe_bdtopo"] = gpkg_bd
+
+    axe_plan_resume = None
+    if params_arp is not None:
+        from .axe_plan import ajuster_axe_plan, associer_devers_elements, diagnostiquer_arp
+        from .landxml import (
+            ecrire_csv_elements, ecrire_dxf_axe_plan, ecrire_landxml, ecrire_rapport_axe_plan,
+        )
+
+        if tache:
+            tache.etape = "Axe en plan et export LandXML 1.2"
+            tache.setProgress(92)
+        portions_valides = [pts for pts in toutes_portions if len(pts) >= 3]
+        nom_base = p.route or "axe"
+        plans = []
+        for idx_p, pts in enumerate(portions_valides, 1):
+            suf = "" if len(portions_valides) == 1 else f"_{idx_p}"
+            res_plan = ajuster_axe_plan(pts, seuil_ecart=0.20)
+            associer_devers_elements(res_plan, tous_profils)
+            diagnostiquer_arp(res_plan, params_arp)
+            xml_p = ecrire_landxml(os.path.join(dossier, f"axe_plan{suf}.xml"), f"{nom_base}{suf}", res_plan)
+            csv_p = ecrire_csv_elements(os.path.join(dossier, f"elements_axe{suf}.csv"), res_plan)
+            html_p = ecrire_rapport_axe_plan(
+                os.path.join(dossier, f"rapport_axe_plan{suf}.html"),
+                f"{nom_base}{suf}", res_plan, params_arp=params_arp,
+            )
+            dxf_p = ecrire_dxf_axe_plan(
+                exe["ogr2ogr"], os.path.join(dossier, f"axe_plan{suf}.dxf"), res_plan, scr=p.scr_sortie,
+            )
+            plans.append((res_plan, xml_p, csv_p, html_p, dxf_p))
+        if plans:
+            sorties["landxml"] = plans[0][1]
+            sorties["csv_elements"] = plans[0][2]
+            sorties["rapport_axe_plan"] = plans[0][3]
+            sorties["dxf_axe_plan"] = plans[0][4]
+            axe_plan_resume = {
+                "nb_portions": len(plans),
+                "nb_elements": sum(len(rp.elements) for rp, *_ in plans),
+                "ecart_maxi": max(rp.ecart_maxi for rp, *_ in plans),
+                "hors_regle": sum(sum(1 for el in rp.elements if el.diagnostic == "hors règle") for rp, *_ in plans),
+            }
+
+    if tache:
+        tache.setProgress(100)
+    return {
+        "dossier": dossier,
+        "resultat": resultat,
+        "sorties": sorties,
+        "alertes": alertes,
+        "tuiles": lecteur.nb_requetes,
+        "axe_plan": axe_plan_resume,
+        "lignes_bdtopo": lignes,
+        "route": p.route or "axe",
+        "scr_sortie": p.scr_sortie,
+    }
+
+
+class TacheRecalage(QgsTask):
+    def __init__(self, p, entrees, pas, demi_largeur, rappel, params_arp=None):
+        super().__init__("Recalage de l’axe — %s" % (p.route or "axe"), enum(QgsTask, "Flag", "CanCancel"))
+        self.p, self.entrees = p, entrees
+        self.pas, self.demi_largeur, self.rappel = pas, demi_largeur, rappel
+        self.params_arp = params_arp
+        self.resultat, self.erreur, self.etape = None, None, ""
+
+    def run(self):
+        try:
+            self.resultat = executer_recalage(
+                self.p, self.entrees, pas=self.pas, demi_largeur=self.demi_largeur,
+                tache=self, params_arp=self.params_arp,
+            )
+            return True
+        except Annulation:
+            self.erreur = "Recalage annulé."
+        except (ErreurMoteur, A.ErreurAxe, ErreurGeoplateforme) as e:
+            self.erreur = str(e)
+        except Exception:
+            self.erreur = "Erreur inattendue :\n" + traceback.format_exc()
+        return False
+
+    def finished(self, ok):
+        self.rappel(self, ok)
+
+
+def _appliquer_couleur(couche, couleur_hex, largeur_mm=0.8, taille_mm=2.2):
+    """Applique une couleur unie simple (ligne ou point) à une couche vecteur QGIS."""
+    from qgis.PyQt.QtGui import QColor
+    rend = couche.renderer()
+    if rend is None:
+        return
+    sym = rend.symbol()
+    if sym is None:
+        return
+    sym.setColor(QColor(couleur_hex))
+    if hasattr(sym, "setWidth"):
+        sym.setWidth(largeur_mm)
+    elif hasattr(sym, "setSize"):
+        sym.setSize(taille_mm)
+    couche.triggerRepaint()
+
+
+def ajouter_recalage_au_projet(r, nom_groupe):
+    """Ajoute les couches superposées du recalage au projet QGIS (rouge BD TOPO, vert recalé, orange douteux)."""
+    projet = QgsProject.instance()
+    groupe = projet.layerTreeRoot().insertGroup(0, nom_groupe)
+    s = r["sorties"]
+    defs = [
+        (s["axe_bdtopo"] + "|layername=axe", "Axe BD TOPO", "#dc1e1e", 0.7, 2.0),
+        (s["gpkg"] + "|layername=axe_recale", "Axe recalé", "#2a8a2e", 0.9, 2.0),
+        (s["gpkg"] + "|layername=points_recales", "Points recalés", "#2a8a2e", 0.6, 1.8),
+        (s["gpkg"] + "|layername=points_non_recales", "Points non recalés", "#e67e22", 0.8, 2.8),
+    ]
+    couches = []
+    for uri, nom, coul, larg, taille in defs:
+        c = QgsVectorLayer(uri, nom, "ogr")
+        if c.isValid():
+            _appliquer_couleur(c, coul, larg, taille)
+            projet.addMapLayer(c, False)
+            groupe.addLayer(c)
+            couches.append(c)
+    return couches
+
+
+def exporter_recalage_brut(r, fmt="kml", inclure_bd_et_douteux=True, avec_rapport=True):
+    """Exporte l’axe recalé brut en KML ou DXF à partir d’un résultat en mémoire."""
+    from .sorties_recalage import (
+        ecrire_csv_decalages, ecrire_dxf_recale, ecrire_kml_recale, ecrire_rapport_recalage,
+    )
+
+    dossier = r["dossier"]
+    nom = r.get("route") or "axe"
+    res = r["resultat"]
+    scr = r.get("scr_sortie") or "EPSG:2154"
+    os.makedirs(dossier, exist_ok=True)
+    sorties = {}
+    if fmt == "kml":
+        sorties["kml"] = ecrire_kml_recale(os.path.join(dossier, "axe_recale.kml"), nom, res)
+    elif fmt == "dxf":
+        exe = outils()
+        sorties["dxf"] = ecrire_dxf_recale(
+            exe["ogr2ogr"], os.path.join(dossier, "axe_recale.dxf"), res, scr=scr,
+            lignes_bdtopo=r.get("lignes_bdtopo") if inclure_bd_et_douteux else None,
+            inclure_douteux=inclure_bd_et_douteux,
+        )
+    else:
+        raise ValueError(f"Format inconnu : {fmt}")
+    if avec_rapport:
+        sorties["csv"] = ecrire_csv_decalages(os.path.join(dossier, "decalages_axe.csv"), res)
+        sorties["rapport"] = ecrire_rapport_recalage(os.path.join(dossier, "rapport_recalage.html"), nom, res)
+    r["sorties"].update(sorties)
+    return sorties
+
+
+def exporter_axe_plan_recalage(
+    r, fmt="landxml", params_arp=None, seuil_ecart=0.20,
+    autoriser_clothoides=True, avec_arp_et_rapport=True, charger_qgis=False,
+):
+    """Ajuste l’axe en plan sur les portions recalées et exporte LandXML 1.2 ou DXF."""
+    from .axe_plan import ParametresARP, ajuster_axe_plan, associer_devers_elements, diagnostiquer_arp
+    from .landxml import (
+        ecrire_csv_elements, ecrire_dxf_axe_plan, ecrire_landxml, ecrire_rapport_axe_plan,
+    )
+
+    dossier = r["dossier"]
+    nom = r.get("route") or "axe"
+    scr = r.get("scr_sortie") or "EPSG:2154"
+    portions = [pts for pts in r["resultat"].portions if len(pts) >= 3]
+    if not portions:
+        raise ErreurMoteur("Aucune portion recalée fiable (≥ 3 points) pour calculer l’axe en plan.")
+
+    os.makedirs(dossier, exist_ok=True)
+    arp = params_arp or ParametresARP()
+    exe = outils() if fmt == "dxf" else None
+    sorties = {}
+    plans = []
+    for idx_p, pts in enumerate(portions, 1):
+        suf = "" if len(portions) == 1 else f"_{idx_p}"
+        res_plan = ajuster_axe_plan(pts, seuil_ecart=seuil_ecart, autoriser_clothoides=autoriser_clothoides)
+        associer_devers_elements(res_plan, r["resultat"].profils)
+        if avec_arp_et_rapport:
+            diagnostiquer_arp(res_plan, arp)
+            csv_p = ecrire_csv_elements(os.path.join(dossier, f"elements_axe{suf}.csv"), res_plan)
+            html_p = ecrire_rapport_axe_plan(
+                os.path.join(dossier, f"rapport_axe_plan{suf}.html"),
+                f"{nom}{suf}", res_plan, params_arp=arp,
+            )
+            sorties.setdefault("csv_elements", csv_p)
+            sorties.setdefault("rapport_axe_plan", html_p)
+        if fmt == "landxml":
+            xml_p = ecrire_landxml(os.path.join(dossier, f"axe_plan{suf}.xml"), f"{nom}{suf}", res_plan)
+            sorties.setdefault("landxml", xml_p)
+        elif fmt == "dxf":
+            dxf_p = ecrire_dxf_axe_plan(
+                exe["ogr2ogr"], os.path.join(dossier, f"axe_plan{suf}.dxf"), res_plan, scr=scr,
+            )
+            sorties.setdefault("dxf_axe_plan", dxf_p)
+        else:
+            raise ValueError(f"Format inconnu : {fmt}")
+        plans.append(res_plan)
+
+    if charger_qgis:
+        projet = QgsProject.instance()
+        for idx_p, res_plan in enumerate(plans, 1):
+            suf = "" if len(plans) == 1 else f"_{idx_p}"
+            couche = QgsVectorLayer("LineString?crs=EPSG:2154", f"Axe en plan {nom}{suf}", "memory")
+            feats = []
+            for el in res_plan.elements:
+                if el.type_elem == "droite":
+                    pts_el = [(el.x_debut, el.y_debut), (el.x_fin, el.y_fin)]
+                else:
+                    import math
+                    from .axe_plan import evaluer_element
+                    n_seg = max(4, int(math.ceil(el.longueur / 2.0)))
+                    pts_el = [
+                        evaluer_element(el.type_elem, el.x_debut, el.y_debut, el.theta_debut,
+                                        el.longueur, el.k_debut, el.k_fin, el.longueur * k / n_seg)[:2]
+                        for k in range(n_seg + 1)
+                    ]
+                g = ligne_qgs(pts_el)
+                f = QgsFeature()
+                f.setGeometry(g)
+                feats.append(f)
+            couche.dataProvider().addFeatures(feats)
+            _appliquer_couleur(couche, "#1565c0", 1.0, 2.0)
+            projet.addMapLayer(couche)
+
+    resume = {
+        "nb_portions": len(plans),
+        "nb_elements": sum(len(rp.elements) for rp in plans),
+        "ecart_maxi": max(rp.ecart_maxi for rp in plans),
+        "hors_regle": sum(sum(1 for el in rp.elements if el.diagnostic == "hors règle") for rp in plans),
+    }
+    r["axe_plan"] = resume
+    r["sorties"].update(sorties)
+    return sorties, resume

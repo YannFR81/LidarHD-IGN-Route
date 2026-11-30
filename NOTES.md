@@ -1,5 +1,22 @@
 # Notes de suivi
 
+## 2026-12-01 (00 h 00) — Antigravity — Jalon §16 110/110 + LiDAR local branché (§16/§17)
+- **Virages (`recalage_axe.echantillonner_axe`) :** pas de 10 m conservé + ajout des sommets BD TOPO ≥ 5° + densification à 5 m entre deux sommets consécutifs ≥ 5°.
+- **LiDAR HD local (`moteur.charger_sol_lidar_local`, `recalage_axe.recaler_axe`) :** lecture PDAL des classes 2+66 sur les dalles locales uniquement (zéro téléchargement), contrôle ortho/LiDAR à 1,5 m, secours LiDAR, et mesure du dévers réel (`axe_plan.mesurer_devers_lidar`, médiane par élément via `associer_devers_elements` dans `elements_axe.csv`, `decalages_axe.csv`, `rapport_axe_plan.html`, `rapport_recalage.html`).
+- **Benchmark D81 (`scripts/essai_d81.py`) :** **110/110 points ≤ 0,20 m** (moy. `0,054 m`, médiane `0,046 m`, maxi `0,190 m`), contrôle ortho/LiDAR (66 profils : moy. `0,376 m`, médiane `0,361 m`, maxi `1,432 m`), dévers réel LiDAR (187 profils : médiane `2,90 %`, min `0,84 %`, max `8,03 %`).
+- **Tests :** `python -m pytest -q` → **112 passed** (`git add -N` fait pour relecture complète Claude).
+
+## 2026-11-30 (nuit, 23 h 40) — Antigravity — Phases 1 à 4 (§16-§17) + onglet COVADIS + filtre IISR
+- **Phase 1 :** `ortho_wmts.py` (cache LRU 200 tuiles, 0 disque), `recalage_axe.py` (profils 10 m, contraste bilatéral, Viterbi, sous-pixel, garde-fous IISR flèches/zébras sur ortho seule). Benchmark D81 : **108/110 points ≤ 0,20 m** (moy. `0,063 m`, médiane `0,049 m`, maxi `0,242 m`).
+- **Phase 2 :** `sorties_recalage.py` + `compat.py` (`champ_reel`) : CSV, KML (sans icône distante pour `cartes.gouv.fr`), HTML (SVG), GPKG (3 couches), DXF (`AXE_RECALE`, `POINTS_RECALES`, `POINTS_NON_RECALES`, `AXE_BDTOPO`).
+- **Phase 3 & réorganisation COVADIS (`moteur.py`, `fenetre.py`) :** onglet « Recalage de l’axe » en 3 blocs :
+  1. Recalage ortho en mémoire (`Recaler l’axe`, couches de contrôle QGIS).
+  2. Export axe recalé brut (`Exporter KML recalé`, `Exporter DXF recalé`, options BD TOPO / rapport).
+  3. Axe en plan & ARP 2022 (`R1`/`R2`/`A110`, $V_{85}$, chaussée, tolérance, clothoïdes, `Exporter LandXML 1.2 (COVADIS)`, `Exporter DXF axe en plan`).
+- **Phase 4 :** `axe_plan.py` (droites, arcs, clothoïdes, diagnostic ARP 2022), `landxml.py` (LandXML 1.2 `Northing Easting`, CSV, HTML, DXF).
+- **Vérifications :** `python -m pytest -q` → **110 passed** ; recette complète sous `python-qgis-ltr.bat` (UI + 4 exports modulaires sur D81) → OK (`138` éléments).
+- **Relecture :** diff complet envoyé à Claude (`pont-agents` #189).
+
 ## 2026-11-30 (nuit) — Claude — RÉFLEXION : recaler l'axe BD TOPO sur l'axe réel (aucun code)
 - **Demande YannFR81 :** recaler l'axe (décalé de 1 à 3 m sur l'ortho HR 20 cm) avec un contrôle tous les 10 m.
   Aucun développement avant validation de la démarche.
