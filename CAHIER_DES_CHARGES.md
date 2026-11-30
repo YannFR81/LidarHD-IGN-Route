@@ -484,3 +484,66 @@ ligne médiane sur la D81, puis essai de référence (script hors fenêtre).
 Relecture Antigravity du 2026-11-30 (pont #172) intégrée : plancher de largeur, bande de ± 6 m pour les
 pointillés T1, test d'alignement contre les faux blancs, contrôle du saut par rapport à la tendance locale,
 créneaux et zébras, couche Lambert 93, cache disque désactivé.
+
+## 17. Axe en plan fidèle et contrôle ARP, export LandXML (phase 4, demande YannFR81 du 2026-11-30)
+
+But : transformer les points recalés (§16) en un **vrai axe en plan** — alignements droits, arcs, clothoïdes —
+importable dans **COVADIS par LandXML**, et le contrôler selon l'**ARP** (Cerema, *Aménagement des routes
+principales*, édition août 2022, résumé par Antigravity, pont #182 ; chiffres à revérifier dans le guide).
+
+### Décision YannFR81 : axe fidèle
+
+- L'axe **colle à la route existante** : écart à chaque point recalé fiable **≤ 0,20 m** (même seuil que l'essai).
+- L'ARP sert de **diagnostic** : les éléments hors règles sont listés, jamais corrigés en déformant l'axe.
+
+### Entrée
+
+- Les points recalés fiables du §16 (ou des points cliqués par l'utilisateur, comme pour l'essai D81).
+- Catégorie ARP choisie par l'utilisateur : **R1**, **R2** ou **artère 110 km/h** ; largeur des voies à basculer
+  (3,50 / 3,25 / 3,00 m) pour le calcul des longueurs de clothoïde.
+
+### Ajustement
+
+1. Courbure estimée le long des points → découpage en zones droites, courbes et transitions.
+2. Ajustement par moindres carrés : droites, arcs (rayon, centre), clothoïdes (longueur L, A = √(R·L)), en
+   gardant la continuité de position et de direction (et de courbure aux clothoïdes).
+3. Contrôle : écart de chaque point fiable à l'axe ≤ 0,20 m ; sinon découpage plus fin, et signalement si
+   l'écart persiste.
+4. Les zones sans points fiables (carrefours, ombres…) sont franchies par l'élément le plus simple qui raccorde
+   les deux côtés, et **marquées « non contrôlé »** dans le tableau.
+
+### Diagnostic ARP (rapport et tableau, rien n'est modifié)
+
+Pour la catégorie choisie (valeurs ARP 2022 relevées par Antigravity) :
+
+| Contrôle | Règle |
+|---|---|
+| Rayon minimal | R ≥ Rm (R1 240 m, R2 125 m, 110 km/h 400 m) |
+| Dévers | R ≥ Rdn (400 m ; 650 m à 110 km/h) : toit 2,5 % ; sinon dévers calculé (2,5 % à Rdn → 7 % à Rm, linéaire en 1/R), pour information |
+| Clothoïdes | présentes si R < 1,5 Rdn ; L ≥ max(2·l·\|Δd\| ; 6·R^0,4) en 2 voies (12·R^0,4 en 3 voies et 2 × 2 voies) |
+| Progressivité | 0,67 < R/R′ < 1,5 entre courbes successives si l'une est < 1,5 Rdn |
+| Arc circulaire | ≥ 1/5 du développement de la courbe |
+| Alignement entre courbes | ≥ 3 s × V85 (2 s si une clothoïde, 0 pour un S à deux clothoïdes) |
+| Rayon en bout d'alignement | alignement 0,5–1 km : éviter R < 200 m ; > 1 km : éviter R < 300 m |
+
+Chaque élément reçoit « conforme », « hors règle » (avec la règle et l'écart) ou « non contrôlé ».
+
+### Sorties
+
+| Fichier | Contenu |
+|---|---|
+| `axe_plan.xml` | **LandXML 1.2** : `<Alignment>` / `<CoordGeom>` avec `<Line>`, `<Spiral>` (clothoïde), `<Curve>` ; coordonnées Lambert 93 dans l'ordre **« Y X »** (Northing Easting) ; abscisse de départ 0 |
+| `axe_plan.dxf` | axe dessiné (droites, arcs, clothoïdes en polylignes fines), calque distinct |
+| `elements_axe.csv` | un élément par ligne : type, abscisses début / fin, longueur, rayon, A et L des clothoïdes, écart maxi aux points, diagnostic ARP |
+| Rapport HTML | carte des éléments, diagnostic ARP, écarts aux points |
+
+### Essai de référence
+
+- D81 : les 110 points cliqués par YannFR81 le 2026-11-30 (tous sur la peinture, écart ≤ 0,10 m) : axe ajusté à
+  0,20 m près partout, puis **import du LandXML dans COVADIS par YannFR81** (contrôle des éléments et du sens).
+
+### Questions ouvertes pour YannFR81
+
+1. V85 à utiliser pour les longueurs d'alignement entre courbes (90 km/h par défaut ?).
+2. Le diagnostic ARP doit-il aussi porter sur le dévers réel (mesuré sur le LiDAR) ou seulement sur la géométrie
+   en plan ?

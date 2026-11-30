@@ -33,7 +33,17 @@
   L93 en mémoire, profils, détection, lissage) + essai D81 contre ses points, arrêt si > 20 cm ; phase 2 = sorties
   (GPKG 3 couches, DXF 3 calques, KML, CSV, rapport) ; phase 3 = onglet QGIS en tâche de fond, tests sur profils
   fabriqués, recette D81 dans QGIS, relecture croisée. KML cartes.gouv.fr : styles simples, sans icône distante.
-- **En attente :** les ~10 points de référence de YannFR81 sur la D81 (Lambert 93, DXF ou couche QGIS).
+- **Points de référence D81 (2026-11-30, 21 h 50) :** 110 points cliqués par YannFR81 sur la peinture (pas médian
+  12,7 m). Vérifiés sur tuiles L93 niveau 20 : tous sur le trait clair (écart ≤ 0,10 m). Axe BD TOPO → peinture :
+  moyen -0,68 m, de -2,18 à +0,60 m. Points encore non enregistrés dans le GPKG (copie lue dans la console QGIS).
+- **Phase 4 demandée par YannFR81 :** axe en plan géométrique (droites, arcs, clothoïdes) contrôlé selon l'ARP
+  (guide fourni : `D:\Downloads\Amenagement_Routes_principales_web_2 (2).pdf`), export **LandXML** (COVADIS l'importe).
+  Lecture du guide confiée à anti (pont #181) pour économiser les jetons de Claude. **Résumé anti #182** (ARP Cerema
+  août 2022 : R1 Rm 240 / Rdn 400 ; R2 Rm 125 / Rdn 400 ; 110 km/h Rm 400 / Rdn 650 ; clothoïdes si R < 1,5 Rdn,
+  L = max(2·l·|Δd| ; 6·R^0,4) en 2 voies ; progressivité 0,67 < R/R' < 1,5 ; arc ≥ 1/5 du développement ; LandXML
+  Alignment/CoordGeom Line-Spiral-Curve, coordonnées en « Y X »). Chiffres non revérifiés par Claude.
+- **Décision YannFR81 : axe FIDÈLE** (colle à la route à 0,20 m ; ARP en diagnostic seulement). Phase 4 rédigée
+  au **§17** du cahier des charges ; 2 questions ouvertes (V85, dévers réel LiDAR).
 - Ensuite : essai
   sur le tronçon D81 avec une dizaine de points relevés par YannFR81 (cas de référence avant tout code). (service en ligne ou dalles locales),
   intégration (onglet de l'extension ou outil séparé), essai sur le tronçon D81 avec points relevés par YannFR81.
