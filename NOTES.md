@@ -45,6 +45,11 @@
 - **Décision YannFR81 : axe FIDÈLE** (colle à la route à 0,20 m ; ARP en diagnostic seulement). Phase 4 rédigée
   au **§17** du cahier des charges. **Décisions YannFR81 :** V85 au choix (liste 80 / 90 / 110 ou saisie,
   90 d'office) ; diagnostic en plan **et** du dévers réel mesuré sur le sol LiDAR. §17 entièrement tranché.
+- Relecture anti #185 / #186 du §17 intégrée (courbure lissée, ajustement global G2, raccords tangents, dévers en
+  deux demi-pentes robustes, règles LandXML). 110 points D81 enregistrés dans
+  `D:\LidarHD\troncons\D81_points_reference.gpkg` (commitChanges lancé par Claude dans la console QGIS à la demande
+  de YannFR81 ; il avait enregistré le projet `Vérif troncons.qgz`, pas la couche).
+- **Prochaine étape : phase 1** (cœur Python hors fenêtre + essai D81 contre les 110 points), Claude écrit, anti relit.
 - Ensuite : essai
   sur le tronçon D81 avec une dizaine de points relevés par YannFR81 (cas de référence avant tout code). (service en ligne ou dalles locales),
   intégration (onglet de l'extension ou outil séparé), essai sur le tronçon D81 avec points relevés par YannFR81.

@@ -504,13 +504,18 @@ principales*, édition août 2022, résumé par Antigravity, pont #182 ; chiffre
 
 ### Ajustement
 
-1. Courbure estimée le long des points → découpage en zones droites, courbes et transitions.
-2. Ajustement par moindres carrés : droites, arcs (rayon, centre), clothoïdes (longueur L, A = √(R·L)), en
-   gardant la continuité de position et de direction (et de courbure aux clothoïdes).
-3. Contrôle : écart de chaque point fiable à l'axe ≤ 0,20 m ; sinon découpage plus fin, et signalement si
+1. Courbure estimée sur une **fenêtre lissée** (cercle local ou spline régularisée sur 50 à 70 m) : une dérivée
+   seconde calculée point à point avec 10 à 20 cm de bruit découperait l'axe en trop d'éléments.
+2. Découpage en zones droites, courbes et transitions ; premières valeurs des droites et cercles principaux.
+3. **Ajustement global** de la chaîne d'éléments de bout en bout (point et cap de départ, puis longueurs de
+   droites, rayons et longueurs d'arcs, longueurs de clothoïdes, A = √(R·L)) par moindres carrés : continuité de
+   position, de direction et de courbure **garantie par construction**, et non par raccord après coup.
+4. Courbes en S : deux clothoïdes de sens contraire directement enchaînées (rayon infini au point d'inflexion).
+5. Contrôle : écart de chaque point fiable à l'axe ≤ 0,20 m ; sinon découpage plus fin, et signalement si
    l'écart persiste.
-4. Les zones sans points fiables (carrefours, ombres…) sont franchies par l'élément le plus simple qui raccorde
-   les deux côtés, et **marquées « non contrôlé »** dans le tableau.
+6. Les zones sans points fiables (carrefours, ombres, trous jusqu'à 55 m sur la D81…) sont franchies en gardant la
+   tangence des deux côtés (tangentes prolongées jusqu'au sommet + arc, ou bi-arc), et **marquées « non
+   contrôlé »** dans le tableau.
 
 ### Diagnostic ARP (rapport et tableau, rien n'est modifié)
 
@@ -520,10 +525,10 @@ Pour la catégorie choisie (valeurs ARP 2022 relevées par Antigravity) :
 |---|---|
 | Rayon minimal | R ≥ Rm (R1 240 m, R2 125 m, 110 km/h 400 m) |
 | Dévers | R ≥ Rdn (400 m ; 650 m à 110 km/h) : toit 2,5 % ; sinon dévers calculé (2,5 % à Rdn → 7 % à Rm, linéaire en 1/R), pour information |
-| Clothoïdes | présentes si R < 1,5 Rdn ; L ≥ max(2·l·\|Δd\| ; 6·R^0,4) en 2 voies (12·R^0,4 en 3 voies et 2 × 2 voies) |
+| Clothoïdes | présentes si R < 1,5 Rdn ; L ≥ max(2·l·\|Δd\| ; 6·R^0,4) en 2 voies (12·R^0,4 en 3 voies et 2 × 2 voies) ; en 2 voies avec rotation à l'axe, l = largeur d'une voie |
 | Progressivité | 0,67 < R/R′ < 1,5 entre courbes successives si l'une est < 1,5 Rdn |
 | Arc circulaire | ≥ 1/5 du développement de la courbe |
-| Alignement entre courbes | ≥ 3 s × V85 (2 s si une clothoïde, 0 pour un S à deux clothoïdes) |
+| Alignement entre courbes | même sens : ≥ 3 s × V85 toujours ; sens contraire : ≥ 3 s × V85, 2 s si une clothoïde, 0 pour un S à deux clothoïdes |
 | Rayon en bout d'alignement | alignement 0,5–1 km : éviter R < 200 m ; > 1 km : éviter R < 300 m |
 
 Chaque élément reçoit « conforme », « hors règle » (avec la règle et l'écart) ou « non contrôlé ».
@@ -548,6 +553,17 @@ Chaque élément reçoit « conforme », « hors règle » (avec la règle et l'
    proposé d'office.
 2. ~~Dévers~~ **Tranché : les deux.** Diagnostic de la géométrie en plan **et** du **dévers réel** : pente
    transversale de la chaussée mesurée sur le sol LiDAR (classes 2 et 66) à chaque profil de 10 m, comparée au
-   dévers ARP attendu pour le rayon de l'élément (toit 2,5 % si R ≥ Rdn, sinon 2,5 → 7 % linéaire en 1/R) ; écart
+   dévers ARP attendu pour le rayon de l'élément (toit 2,5 % si R ≥ Rdn, sinon 2,5 → 7 % linéaire en 1/R,
+   **plafonné à 7 %** si R < Rm ; sur une clothoïde, interpolé entre les deux éléments raccordés) ; écart
    signalé par élément ; colonnes « dévers mesuré » et « dévers ARP » dans `elements_axe.csv` et le tableau des
-   profils.
+   profils. Mesure (relecture anti #186) : **deux demi-pentes séparées** (sinon un toit donne 0 %), en laissant
+   ± 0,3 m autour de l'axe ; seulement **dans les voies** (de 0,3 m à la largeur de voie, ou bords LiDAR moins
+   0,5 m), jamais sur bermes, bandes dérasées ni fossés ; ajustement **robuste** (médiane, RANSAC) ; points pris
+   sur ± 2,5 m le long du profil ; diagnostic sur la **médiane par élément** (5 cm de bruit sur 3 m = 1,7 %).
+
+Relecture Antigravity du 2026-11-30 (pont #185, #186) intégrée : chiffres ARP conformes au guide (tableaux 10 et
+11) ; courbure lissée et ajustement global ; raccords tangents dans les trous ; S à deux clothoïdes ; règle des
+alignements selon le sens ; dévers plafonné à 7 % ; mesure du dévers en deux demi-pentes. **LandXML** :
+attributs calculés analytiquement à 6 décimales, `Start` d'un élément = `End` du précédent et abscisses
+enchaînées ; angles en grades si `angleUnit="grads"` ; `rot` : `ccw` = virage à gauche, `cw` = à droite
+(à confirmer au premier import COVADIS).
