@@ -1,5 +1,15 @@
 # Notes de suivi
 
+## 2026-11-30 (soir) — Claude — release v0.3.1, une seule release
+- Version 0.3.1 (zoom sur le département) : `metadata.txt`, tutoriel (phrase sur le zoom) ; commits envoyés.
+- **Release v0.3.1** publiée (https://github.com/YannFR81/LidarHD-IGN-Route/releases/tag/v0.3.1) : zip 0.3.1,
+  `.exe` (celui relu par anti et testé par YannFR81), TUTORIEL.html, INSTALLATION.txt ; empreintes SHA-256
+  identiques à `livraison/`.
+- **Demande YannFR81 : ne garder qu'une release** → release v0.3.0 supprimée et étiquette `v0.3.0` supprimée
+  (GitHub et local) ; le code de la 0.3.0 reste dans l'historique (27b8b5e).
+- `livraison/REPRISE_CLAUDE_CHAT.md` (non versionné) mis à jour vers la 0.3.1.
+
+
 ## 2026-11-30 — Claude — programme : la carte cadre le département choisi
 - **Demande YannFR81 :** en changeant de département (avant de choisir une route), la carte OpenStreetMap du
   programme de téléchargement zoome sur le département.
