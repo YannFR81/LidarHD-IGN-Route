@@ -445,6 +445,7 @@ levé topographique.
 |---|---|
 | `axe_recale.gpkg` | couche **axe recalé** (portions fiables seulement) + couche **points recalés** tous les 10 m + couche **points non recalés** (sur l'axe BD TOPO, tous les 10 m, avec la raison) |
 | `axe_recale.dxf` | mêmes trois éléments, chacun sur son calque, distincts du calque de l'axe BD TOPO |
+| `axe_recale.kml` | axe recalé (portions fiables) et points non recalés, en WGS84, pour l'afficher dans cartes.gouv.fr |
 | `decalages_axe.csv` | un profil par ligne : abscisse, X et Y BD TOPO, X et Y recalés (vides si non fiable), décalage (+ à droite), méthode (médiane / rives / enrobé / LiDAR / non recalé), note de confiance, raison |
 | Rapport HTML | décalage moyen et maximal, part des profils par méthode, carte des écarts, points à vérifier à l'œil, écart ortho / LiDAR mesuré sur les parties droites |
 
@@ -472,8 +473,10 @@ d'une autre couleur (vert par défaut), points non recalés en orange sur l'axe 
 1. ~~Axe du corridor~~ **Tranché : axe BD TOPO.** Axe recalé en sortie à part, superposé, rien de tracé là où il
    n'est pas fiable, points tous les 10 m sur l'axe BD TOPO à la place.
 2. ~~Seuil de réussite de l'essai~~ **Tranché : 20 cm** (un pixel de l'ortho).
-3. ~~Export KML~~ **Tranché : non, DXF** (correction YannFR81) : pas de KML pour l'axe recalé ; l'export se fait
-   en **DXF** (`axe_recale.dxf`, voir Sorties).
+3. ~~Export KML~~ **Tranché : DXF et KML** (précisé par YannFR81) : `axe_recale.dxf` pour COVADIS, et
+   `axe_recale.kml` pour **l'afficher dans cartes.gouv.fr** sur l'ortho IGN (portions fiables de l'axe recalé,
+   points non recalés, en WGS84, module commun `kml.py` du §14). Import du KML dans cartes.gouv.fr à vérifier à
+   l'essai.
 
 **Toutes les questions du §16 sont tranchées.** Prochaine étape : YannFR81 relève une dizaine de points de la
 ligne médiane sur la D81, puis essai de référence (script hors fenêtre).
