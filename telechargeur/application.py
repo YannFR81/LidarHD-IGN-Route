@@ -12,7 +12,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 from lidarhd_ign_route.axe import ErreurAxe, construire_axe, coords_geojson, points_extraction
 from lidarhd_ign_route.dalles import blocs, dalles_locales, dalles_proches, emprise_dalle
-from lidarhd_ign_route.departements import DEPARTEMENTS
+from lidarhd_ign_route.departements import DEPARTEMENTS, EMPRISES
 from lidarhd_ign_route.geoplateforme import ErreurGeoplateforme, Geoplateforme, libelle_pr
 from lidarhd_ign_route.parametres import Parametres
 from lidarhd_ign_route import kml, troncon as T
@@ -85,7 +85,12 @@ class Application:
 
     # --- listes ---------------------------------------------------------------------------------
     def departements(self):
-        return [{"code": c, "nom": n} for c, n in DEPARTEMENTS]
+        """Départements avec leur emprise [[lat min, lon min], [lat max, lon max]] pour cadrer la carte."""
+        res = []
+        for c, n in DEPARTEMENTS:
+            e = EMPRISES.get(c)
+            res.append({"code": c, "nom": n, "emprise": [[e[1], e[0]], [e[3], e[2]]] if e else None})
+        return res
 
     def routes(self, departement):
         return [r["numero"] for r in self.gp.routes(departement)]

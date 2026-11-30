@@ -1,5 +1,17 @@
 # Notes de suivi
 
+## 2026-11-30 — Claude — programme : la carte cadre le département choisi
+- **Demande YannFR81 :** en changeant de département (avant de choisir une route), la carte OpenStreetMap du
+  programme de téléchargement zoome sur le département.
+- `departements.py` : table `EMPRISES` (96 départements de métropole, lon/lat min/max WGS84), calculée une fois
+  depuis `ADMINEXPRESS-COG-CARTO-PE.LATEST:departement` → zoom instantané, sans requête au serveur.
+- `application.departements()` renvoie l'emprise ; `app.js` : `cadrerDepartement()` au démarrage et à chaque
+  changement de département (efface aussi le tracé de l'ancienne route) ; robuste si la carte n'est pas encore
+  affichée (taille nulle → Leaflet prendrait le zoom maximal : nouvel essai toutes les 250 ms, zoom plafonné à 11).
+- **Vérifié :** 88 tests OK ; dans le navigateur intégré : Tarn au démarrage, Finistère (zoom 8), Haute-Corse
+  (zoom 9) ; `.exe` refabriqué. Pas encore envoyé sur GitHub ni dans une release.
+
+
 ## 2026-11-29 (23 h) — Claude — dépôt GitHub public
 - anti (#152) a validé l'export KML ; détail du nom de fichier par défaut corrigé (1be742c, 24a0168).
 - GitHub gardait l'ancien commit 7d69440 (capture avec le nom réel) récupérable par son identifiant malgré

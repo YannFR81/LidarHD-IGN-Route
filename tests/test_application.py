@@ -177,3 +177,12 @@ def test_exporter_kml(app, tmp_path):
     assert app.exporter_kml("mon export.json").endswith("mon export.kml")
     import os
     assert os.path.basename(app.exporter_kml("..")) == "troncon.kml"
+
+
+def test_departements_avec_emprise(app):
+    deps = {d["code"]: d for d in app.departements()}
+    assert len(deps) == 96 and all(d["emprise"] for d in deps.values())
+    (lat0, lon0), (lat1, lon1) = deps["81"]["emprise"]
+    assert 43.3 < lat0 < lat1 < 44.3 and 1.5 < lon0 < lon1 < 3.0       # Tarn
+    (lat0, lon0), (lat1, lon1) = deps["2A"]["emprise"]
+    assert 41.3 < lat0 < lat1 < 42.5 and 8.5 < lon0 < lon1 < 9.5        # Corse-du-Sud

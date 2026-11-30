@@ -80,8 +80,24 @@ function couleur(etat) {
 /* ------------------------------------------------------------------ listes */
 let details = { communes: [], sections: [] };
 
+let emprises = {};   // nom du département → [[lat min, lon min], [lat max, lon max]]
+
+function cadrerDepartement(essai = 0) {
+  const e = emprises[$("departement").value];
+  if (!e) return;
+  carte.invalidateSize();
+  // carte pas encore affichée (taille nulle) : Leaflet calculerait le zoom maximal ; on réessaie un peu plus tard
+  if ((carte.getSize().x < 50 || carte.getSize().y < 50) && essai < 20) {
+    setTimeout(() => cadrerDepartement(essai + 1), 250);
+    return;
+  }
+  carte.fitBounds(e, { padding: [10, 10], maxZoom: 11 });
+}
+
 async function chargerRoutes() {
   const dep = $("departement").value;
+  coucheTrace.clearLayers();          // le tracé de l’ancienne route n’a plus de sens
+  cadrerDepartement();
   remplir($("route"), [], "Chargement des routes…");
   $("route").disabled = true;
   try {
@@ -326,6 +342,7 @@ setInterval(() => api("ping", {}, true).catch(() => {}), 5000);
   try {
     const init = await api("init", {}, true);
     remplir($("departement"), init.departements.map((d) => [d.nom, d.code + " — " + d.nom]));
+    for (const d of init.departements) if (d.emprise) emprises[d.nom] = d.emprise;
     $("departement").value = init.reglages.departement || "Tarn";
     $("dossier").value = init.reglages.dossier || "";
     $("largeur").value = init.reglages.largeur || 300;
