@@ -26,7 +26,8 @@
   mais **un point tous les 10 m sur l'axe BD TOPO** à la place. **Axe du corridor : axe BD TOPO** (confirmé
   par YannFR81) ; le recalage ne change pas l'extraction.
 - **Décision YannFR81 :** seuil de réussite de l'essai **20 cm**.
-- **Décision YannFR81 :** export KML de l'axe recalé (`axe_recale.kml`). **§16 entièrement tranché.**
+- **Décision YannFR81 :** pas de KML pour l'axe recalé, **DXF** (`axe_recale.dxf`) — d'abord « oui, KML » puis
+  corrigé en « non, DXF ». **§16 entièrement tranché.**
 - Ensuite : essai
   sur le tronçon D81 avec une dizaine de points relevés par YannFR81 (cas de référence avant tout code). (service en ligne ou dalles locales),
   intégration (onglet de l'extension ou outil séparé), essai sur le tronçon D81 avec points relevés par YannFR81.
