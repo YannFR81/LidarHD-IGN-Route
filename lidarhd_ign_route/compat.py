@@ -30,6 +30,17 @@ def champ_texte(nom):
         return QgsField(nom, QVariant.String)
 
 
+def champ_reel(nom):
+    """QgsField réel : QMetaType (QGIS ≥ 3.38 / Qt6) sinon QVariant (QGIS 3.34, Qt5)."""
+    from qgis.core import QgsField
+    try:
+        from qgis.PyQt.QtCore import QMetaType
+        return QgsField(nom, QMetaType.Type.Double)
+    except (TypeError, AttributeError):
+        from qgis.PyQt.QtCore import QVariant
+        return QgsField(nom, QVariant.Double)
+
+
 def fetch_qgis(url):
     """Téléchargement par le réseau de QGIS (proxy et authentification de l'utilisateur)."""
     from qgis.core import QgsBlockingNetworkRequest
