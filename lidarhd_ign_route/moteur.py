@@ -341,37 +341,43 @@ def executer(p, entrees, tache=None, gp=None):
             if complet and os.path.exists(sortie_c) and nb_points(exe, sortie_c) > 0:
                 morceaux_complet.append(sortie_c)
             resultat["dalles"].append(dict({k: v for k, v in d.items() if k != "_morceau"}, fichier=chemin))
-        if not morceaux:
+        if not morceaux and (p.sortie_nuage or besoin_mnt or not morceaux_complet):
             raise ErreurMoteur("Aucun point de sol (classes 2 + 66) dans le corridor.")
-        avancer(62, "Fusion du nuage de sol")
-        nuage = os.path.join(dossier if p.sortie_nuage else temp, "nuage_sol.laz")
-        if len(morceaux) == 1:
-            shutil.copyfile(morceaux[0], nuage)
-        else:
-            lancer([exe["pdal"], "pipeline", ecrire_json(pipeline_fusion(morceaux, nuage, scr),
-                                                          os.path.join(temp, "fusion.json"))], tache)
-        if p.eclaircir and len(morceaux) > 1:
-            # 2e passe sur le nuage fusionné (déjà réduit) : supprime les doublons des mailles à cheval sur
-            # deux dalles ; le minimum des minima par dalle est bien le minimum de la maille → résultat exact
-            _eclaircir(nuage, p.pas_eclaircissement, scr)
-        stats["points"] = nb_points(exe, nuage)
-        if p.max_points and p.sortie_nuage and stats["points"] > p.max_points:
-            avancer(66, "Découpage du nuage de sol en fichiers de %s points"
-                    % "{:,}".format(p.max_points).replace(",", " "))
-            fichiers["nuage_decoupe"], decoupe = _decouper(exe, nuage, dossier, temp, p, scr, tache, "nuage_sol")
-            stats["fichiers_decoupe"] = len(decoupe)
-            resultat["decoupe"] = [(os.path.basename(f), n) for f, n in decoupe]
-        elif p.max_points and p.sortie_nuage:
-            alertes.append("Le nuage de sol compte déjà moins de %s points : pas de découpage nécessaire."
-                           % "{:,}".format(p.max_points).replace(",", " "))
-        if complet:
+        if not morceaux:
+            # seul le nuage complet est demandé, sur une zone sans sol (relecture anti #156)
+            alertes.append("Aucun point de sol (2 + 66) dans le corridor : seul le nuage complet est produit.")
             _nuage_complet(exe, p, scr, dossier, temp, morceaux_complet, fichiers, stats, resultat, alertes,
                            tache, avancer)
-        stats["densite"] = stats["points"] / max(stats["surface_corridor"], 1.0)
-        if p.sortie_nuage:
-            fichiers["nuage"] = nuage
-        if stats["densite"] < 2:
-            alertes.append("Densité moyenne faible (%.1f points/m²) : bois ou bâti denses ? Vérifie le MNT." % stats["densite"])
+        else:
+            avancer(62, "Fusion du nuage de sol")
+            nuage = os.path.join(dossier if p.sortie_nuage else temp, "nuage_sol.laz")
+            if len(morceaux) == 1:
+                shutil.copyfile(morceaux[0], nuage)
+            else:
+                lancer([exe["pdal"], "pipeline", ecrire_json(pipeline_fusion(morceaux, nuage, scr),
+                                                              os.path.join(temp, "fusion.json"))], tache)
+            if p.eclaircir and len(morceaux) > 1:
+                # 2e passe sur le nuage fusionné (déjà réduit) : supprime les doublons des mailles à cheval sur
+                # deux dalles ; le minimum des minima par dalle est bien le minimum de la maille → résultat exact
+                _eclaircir(nuage, p.pas_eclaircissement, scr)
+            stats["points"] = nb_points(exe, nuage)
+            if p.max_points and p.sortie_nuage and stats["points"] > p.max_points:
+                avancer(66, "Découpage du nuage de sol en fichiers de %s points"
+                        % "{:,}".format(p.max_points).replace(",", " "))
+                fichiers["nuage_decoupe"], decoupe = _decouper(exe, nuage, dossier, temp, p, scr, tache, "nuage_sol")
+                stats["fichiers_decoupe"] = len(decoupe)
+                resultat["decoupe"] = [(os.path.basename(f), n) for f, n in decoupe]
+            elif p.max_points and p.sortie_nuage:
+                alertes.append("Le nuage de sol compte déjà moins de %s points : pas de découpage nécessaire."
+                               % "{:,}".format(p.max_points).replace(",", " "))
+            if complet:
+                _nuage_complet(exe, p, scr, dossier, temp, morceaux_complet, fichiers, stats, resultat, alertes,
+                               tache, avancer)
+            stats["densite"] = stats["points"] / max(stats["surface_corridor"], 1.0)
+            if p.sortie_nuage:
+                fichiers["nuage"] = nuage
+            if stats["densite"] < 2:
+                alertes.append("Densité moyenne faible (%.1f points/m²) : bois ou bâti denses ? Vérifie le MNT." % stats["densite"])
 
         # 4. MNT
         mnt = None
