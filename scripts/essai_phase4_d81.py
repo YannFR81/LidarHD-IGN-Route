@@ -48,7 +48,9 @@ diagnostiquer_arp(res, params)
 types = Counter(e.type_elem for e in res.elements)
 diags = Counter(e.diagnostic for e in res.elements)
 print(f"Points D81 : {len(pts)} | Éléments : {len(res.elements)} {dict(types)}")
-print(f"Écart maxi aux points : {res.ecart_maxi:.3f} m | moyen : {res.ecart_moyen:.3f} m")
+print(f"Écart maxi aux points fiables : {res.ecart_maxi:.3f} m | moyen : {res.ecart_moyen:.3f} m | douteux : {len(res.points_douteux)}")
+if res.points_douteux:
+    print("Points douteux :", [(d["index"], d["abscisse"], d["ecart_local"], d["ecart_axe"]) for d in res.points_douteux])
 print(f"Diagnostic ARP (R1, V85=90) : {dict(diags)}")
 
 ecrire_landxml(os.path.join(OUT, "axe_plan.xml"), "D81", res)

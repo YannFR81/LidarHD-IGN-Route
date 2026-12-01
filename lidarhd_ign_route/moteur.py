@@ -812,12 +812,149 @@ def exporter_recalage_brut(r, fmt="kml", inclure_bd_et_douteux=True, avec_rappor
     return sorties
 
 
+def _ajouter_axe_plan_au_projet(plans, nom):
+    """Remplace l’éventuelle couche mémoire précédente et ajoute l’axe en plan coloré et étiqueté (R = ... m) dans QGIS."""
+    import math
+    from qgis.core import (
+        QgsCategorizedSymbolRenderer, QgsLineSymbol, QgsPalLayerSettings,
+        QgsRendererCategory, QgsTextBufferSettings, QgsTextFormat, QgsVectorLayerSimpleLabeling,
+    )
+    from qgis.PyQt.QtGui import QColor, QFont
+    from .axe_plan import evaluer_element
+    from .compat import champ_reel, champ_texte, enum
+
+    projet = QgsProject.instance()
+    for c in list(projet.mapLayers().values()):
+        if c.customProperty("lidarhd_ign_route/axe_plan"):
+            projet.removeMapLayer(c)
+    for idx_p, res_plan in enumerate(plans, 1):
+        suf = "" if len(plans) == 1 else f"_{idx_p}"
+        couche = QgsVectorLayer("LineString?crs=EPSG:2154", f"Axe en plan {nom}{suf}", "memory")
+        couche.setCustomProperty("lidarhd_ign_route/axe_plan", True)
+        couche.dataProvider().addAttributes([
+            champ_texte("type_elem"), champ_reel("rayon"), champ_reel("param_a"), champ_texte("etiquette"),
+        ])
+        couche.updateFields()
+        feats = []
+        for el in res_plan.elements:
+            if el.type_elem == "droite":
+                pts_el = [(el.x_debut, el.y_debut), (el.x_fin, el.y_fin)]
+                etiq = f"L = {el.longueur:.0f} m"
+            else:
+                n_seg = max(4, int(math.ceil(el.longueur / 2.0)))
+                pts_el = [
+                    evaluer_element(el.type_elem, el.x_debut, el.y_debut, el.theta_debut,
+                                    el.longueur, el.k_debut, el.k_fin, el.longueur * k / n_seg)[:2]
+                    for k in range(n_seg + 1)
+                ]
+                if el.type_elem == "arc" and el.rayon is not None:
+                    etiq = f"R = {el.rayon:.0f} m"
+                elif el.param_a is not None:
+                    etiq = f"A = {el.param_a:.0f} m"
+                else:
+                    etiq = f"L = {el.longueur:.0f} m"
+            g = ligne_qgs(pts_el)
+            f = QgsFeature(couche.fields())
+            f.setGeometry(g)
+            f["type_elem"] = el.type_elem
+            f["rayon"] = round(el.rayon, 1) if el.rayon is not None else None
+            f["param_a"] = round(el.param_a, 1) if el.param_a is not None else None
+            f["etiquette"] = etiq
+            feats.append(f)
+        couche.dataProvider().addFeatures(feats)
+        cats = [
+            QgsRendererCategory("droite", QgsLineSymbol.createSimple({"line_color": "#dc1e1e", "line_width": "1.1"}), "Droite"),
+            QgsRendererCategory("arc", QgsLineSymbol.createSimple({"line_color": "#1565c0", "line_width": "1.1"}), "Arc"),
+            QgsRendererCategory("clothoide", QgsLineSymbol.createSimple({"line_color": "#8e24aa", "line_width": "1.1"}), "Clothoïde"),
+        ]
+        couche.setRenderer(QgsCategorizedSymbolRenderer("type_elem", cats))
+
+        pal = QgsPalLayerSettings()
+        pal.fieldName = "etiquette"
+        pal.placement = enum(QgsPalLayerSettings, "Placement", "Line")
+        fmt = QgsTextFormat()
+        fmt.setFont(QFont("Segoe UI", 9, QFont.Weight.Bold if hasattr(QFont, "Weight") else 75))
+        fmt.setSize(9)
+        fmt.setColor(QColor("#111111"))
+        buf = QgsTextBufferSettings()
+        buf.setEnabled(True)
+        buf.setSize(1.2)
+        buf.setColor(QColor("#ffffff"))
+        fmt.setBuffer(buf)
+        pal.setFormat(fmt)
+        couche.setLabeling(QgsVectorLayerSimpleLabeling(pal))
+        couche.setLabelsEnabled(True)
+
+        projet.addMapLayer(couche)
+
+        if getattr(res_plan, "points_douteux", None):
+            from qgis.core import QgsPointXY
+            c_dout = QgsVectorLayer("Point?crs=EPSG:2154", f"Points douteux {nom}{suf}", "memory")
+            c_dout.setCustomProperty("lidarhd_ign_route/axe_plan", True)
+            c_dout.dataProvider().addAttributes([
+                champ_texte("point_num"), champ_reel("ecart_local"), champ_reel("ecart_axe"),
+            ])
+            c_dout.updateFields()
+            feats_d = []
+            for pt in res_plan.points_douteux:
+                fd = QgsFeature(c_dout.fields())
+                fd.setGeometry(QgsGeometry.fromPointXY(QgsPointXY(pt["x"], pt["y"])))
+                fd["point_num"] = str(pt["index"])
+                fd["ecart_local"] = pt["ecart_local"]
+                fd["ecart_axe"] = pt["ecart_axe"]
+                feats_d.append(fd)
+            c_dout.dataProvider().addFeatures(feats_d)
+            _appliquer_couleur(c_dout, "#e67e22", 0.8, 2.8)
+            projet.addMapLayer(c_dout)
+
+
+def calculer_axe_plan_recalage(
+    r, params_arp=None, seuil_ecart=0.20,
+    autoriser_clothoides=True, avec_arp=True, charger_qgis=True,
+):
+    """Calcule l’axe en plan sur les portions recalées, met en cache le résultat et l’affiche dans QGIS."""
+    from .axe_plan import ParametresARP, ajuster_axe_plan, associer_devers_elements, diagnostiquer_arp
+
+    nom = r.get("route") or "axe"
+    portions = [pts for pts in r["resultat"].portions if len(pts) >= 3]
+    if not portions:
+        raise ErreurMoteur("Aucune portion recalée fiable (≥ 3 points) pour calculer l’axe en plan.")
+
+    arp = params_arp or ParametresARP()
+    cle_params = (arp.categorie, arp.v85, arp.largeur_voie, arp.nb_voies,
+                  round(seuil_ecart, 4), bool(autoriser_clothoides), bool(avec_arp))
+    plans = []
+    for pts in portions:
+        res_plan = ajuster_axe_plan(pts, seuil_ecart=seuil_ecart, autoriser_clothoides=autoriser_clothoides)
+        associer_devers_elements(res_plan, r["resultat"].profils)
+        if avec_arp:
+            diagnostiquer_arp(res_plan, arp)
+        plans.append(res_plan)
+
+    if charger_qgis:
+        _ajouter_axe_plan_au_projet(plans, nom)
+
+    resume = {
+        "nb_portions": len(plans),
+        "nb_elements": sum(len(rp.elements) for rp in plans),
+        "ecart_maxi": max(rp.ecart_maxi for rp in plans),
+        "hors_regle": sum(sum(1 for el in rp.elements if el.diagnostic == "hors règle") for rp in plans),
+        "nb_douteux": sum(len(rp.points_douteux) for rp in plans),
+        "est_g2": all(rp.est_g2 for rp in plans),
+    }
+    r["plans"] = plans
+    r["plans_cles"] = cle_params
+    r["plans_arp"] = arp
+    r["axe_plan"] = resume
+    return plans, resume
+
+
 def exporter_axe_plan_recalage(
     r, fmt="landxml", params_arp=None, seuil_ecart=0.20,
     autoriser_clothoides=True, avec_arp_et_rapport=True, charger_qgis=False,
 ):
-    """Ajuste l’axe en plan sur les portions recalées et exporte LandXML 1.2 ou DXF."""
-    from .axe_plan import ParametresARP, ajuster_axe_plan, associer_devers_elements, diagnostiquer_arp
+    """Exporte l’axe en plan en LandXML 1.2 ou DXF (calcule d’abord si paramètres modifiés)."""
+    from .axe_plan import ParametresARP
     from .landxml import (
         ecrire_csv_elements, ecrire_dxf_axe_plan, ecrire_landxml, ecrire_rapport_axe_plan,
     )
@@ -825,21 +962,28 @@ def exporter_axe_plan_recalage(
     dossier = r["dossier"]
     nom = r.get("route") or "axe"
     scr = r.get("scr_sortie") or "EPSG:2154"
-    portions = [pts for pts in r["resultat"].portions if len(pts) >= 3]
-    if not portions:
-        raise ErreurMoteur("Aucune portion recalée fiable (≥ 3 points) pour calculer l’axe en plan.")
+    arp = params_arp or ParametresARP()
+    cle_params = (arp.categorie, arp.v85, arp.largeur_voie, arp.nb_voies,
+                  round(seuil_ecart, 4), bool(autoriser_clothoides), bool(avec_arp_et_rapport))
+
+    if r.get("plans") and r.get("plans_cles") == cle_params:
+        plans = r["plans"]
+        resume = r["axe_plan"]
+        if charger_qgis:
+            _ajouter_axe_plan_au_projet(plans, nom)
+    else:
+        plans, resume = calculer_axe_plan_recalage(
+            r, params_arp=arp, seuil_ecart=seuil_ecart,
+            autoriser_clothoides=autoriser_clothoides,
+            avec_arp=avec_arp_et_rapport, charger_qgis=charger_qgis,
+        )
 
     os.makedirs(dossier, exist_ok=True)
-    arp = params_arp or ParametresARP()
     exe = outils() if fmt == "dxf" else None
     sorties = {}
-    plans = []
-    for idx_p, pts in enumerate(portions, 1):
-        suf = "" if len(portions) == 1 else f"_{idx_p}"
-        res_plan = ajuster_axe_plan(pts, seuil_ecart=seuil_ecart, autoriser_clothoides=autoriser_clothoides)
-        associer_devers_elements(res_plan, r["resultat"].profils)
+    for idx_p, res_plan in enumerate(plans, 1):
+        suf = "" if len(plans) == 1 else f"_{idx_p}"
         if avec_arp_et_rapport:
-            diagnostiquer_arp(res_plan, arp)
             csv_p = ecrire_csv_elements(os.path.join(dossier, f"elements_axe{suf}.csv"), res_plan)
             html_p = ecrire_rapport_axe_plan(
                 os.path.join(dossier, f"rapport_axe_plan{suf}.html"),
@@ -857,40 +1001,6 @@ def exporter_axe_plan_recalage(
             sorties.setdefault("dxf_axe_plan", dxf_p)
         else:
             raise ValueError(f"Format inconnu : {fmt}")
-        plans.append(res_plan)
 
-    if charger_qgis:
-        projet = QgsProject.instance()
-        for idx_p, res_plan in enumerate(plans, 1):
-            suf = "" if len(plans) == 1 else f"_{idx_p}"
-            couche = QgsVectorLayer("LineString?crs=EPSG:2154", f"Axe en plan {nom}{suf}", "memory")
-            feats = []
-            for el in res_plan.elements:
-                if el.type_elem == "droite":
-                    pts_el = [(el.x_debut, el.y_debut), (el.x_fin, el.y_fin)]
-                else:
-                    import math
-                    from .axe_plan import evaluer_element
-                    n_seg = max(4, int(math.ceil(el.longueur / 2.0)))
-                    pts_el = [
-                        evaluer_element(el.type_elem, el.x_debut, el.y_debut, el.theta_debut,
-                                        el.longueur, el.k_debut, el.k_fin, el.longueur * k / n_seg)[:2]
-                        for k in range(n_seg + 1)
-                    ]
-                g = ligne_qgs(pts_el)
-                f = QgsFeature()
-                f.setGeometry(g)
-                feats.append(f)
-            couche.dataProvider().addFeatures(feats)
-            _appliquer_couleur(couche, "#1565c0", 1.0, 2.0)
-            projet.addMapLayer(couche)
-
-    resume = {
-        "nb_portions": len(plans),
-        "nb_elements": sum(len(rp.elements) for rp in plans),
-        "ecart_maxi": max(rp.ecart_maxi for rp in plans),
-        "hors_regle": sum(sum(1 for el in rp.elements if el.diagnostic == "hors règle") for rp in plans),
-    }
-    r["axe_plan"] = resume
     r["sorties"].update(sorties)
     return sorties, resume

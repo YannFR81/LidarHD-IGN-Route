@@ -567,3 +567,44 @@ alignements selon le sens ; dévers plafonné à 7 % ; mesure du dévers en deux
 attributs calculés analytiquement à 6 décimales, `Start` d'un élément = `End` du précédent et abscisses
 enchaînées ; angles en grades si `angleUnit="grads"` ; `rot` : `ccw` = virage à gauche, `cw` = à droite
 (à confirmer au premier import COVADIS).
+
+---
+
+## 18. Rives, bords de chaussée, dévers bornés et profil en long LiDAR (réflexion — aucun développement avant retour COVADIS §17)
+
+### Préalable
+Aucun développement de cette section ne démarre avant le retour de YannFR81 sur l'import COVADIS de `axe_plan.xml` (§17 : sens des virages, rayons, clothoïdes).
+
+### Principe général
+À partir de l'**axe recalé exact** (§16) pris comme origine transversale (`0 m`), extraire les bords de chaussée, les dévers par voie et le profil en long pour fournir à COVADIS l'ensemble de la géométrie existante de la route.
+
+### 1. Rives peintes et bords de chaussée
+- **Rives peintes (gauche et droite)** : détectées exclusivement sur l'**ortho 20 cm** (comme la ligne médiane), en recherchant séparément dans deux couloirs latéraux autour de l'axe recalé (par défaut `[-5,5 ; -1,8 m]` à gauche et `[+1,8 ; +5,5 m]` à droite pour une route à 2 voies ; **couloirs réglables** pour les 3 voies, 2 × 2 voies ou chaussées étroites < 5 m), avec bande longitudinale ± 6 m (couvrant aussi bien les lignes continues que les pointillés type T2 `3 m / 3,5 m` ou autres, **sans présupposer le type de marquage** : constaté sur l'ortho) et suivi continu **Viterbi** indépendant à gauche et à droite.
+- **Zones sans rive peinte** : aucune géométrie inventée ni interpolée ; les profils sans rive peinte restent marqués « non détecté » (pas de tracé sur la couche rive). Pour la largeur et le dévers, repli possible sur le bord d'enrobé ortho s'il est fiable, sinon valeurs laissées vides.
+- **Bords physiques de chaussée / plateforme** : détectés sur le sol LiDAR HD (`classes 2 + 66`, cassure de pente et/ou intensité à l'extérieur des rives). **Attention :** un décalage systématique entre l'ortho et le LiDAR ayant été mesuré (`~0,36 m` médian sur la D81), toute largeur mixte (rive ortho / bord LiDAR) doit être interprétée avec prudence et signalée comme telle dans le rapport.
+
+### 2. Dévers gauche et droite bornés aux rives
+- Remplace la fenêtre fixe `± 3,0 m` du §17 (susceptible de mordre sur l'accotement ou le fossé sur chaussée étroite).
+- Mesure par **deux demi-pentes robustes** (gauche et droite) sur les points sol LiDAR (`classes 2 + 66`), strictement bornées entre l'axe recalé et chaque rive détectée (`[0,2 m ; |d_rive| - 0,2 m]`), ou à défaut jusqu'au bord d'enrobé fiable moins `0,2 m`. Jamais de mesure sur bermes ou fossés.
+
+### 3. Profil en long sur l'axe recalé (LiDAR HD)
+- **Altitude de la chaussée existante sur l'axe `Z(s)`** : médiane des points sol (`classes 2 + 66`) dans un rayon `~0,8 m` autour de `(x_recale, y_recale)` à chaque profil.
+- **Abscisses rattachées à l'axe en plan §17** : dans LandXML, `<Profile>` étant enfant de `<Alignment>` (`axe_plan.xml`), chaque point est projeté sur **l'axe en plan ajusté (§17)** pour utiliser exactement son abscisse curviligne (`staStart` de l'`Alignment`), jamais celle de la polyligne recalée ni de l'axe BD TOPO.
+- **Aucune altitude inventée** : exiger une densité minimale (`>= 5` points sol dans le rayon) ; en dessous, laisser `Z` vide. Signaler explicitement les **ponts (`classe 17`)** et les zones sous **végétation dense**.
+- **Export LandXML 1.2 en deux temps (validé par YannFR81)** :
+  1. **(a) D'abord — altitude brute fidèle de la chaussée** : `<Profile><ProfSurf>` contenant les points `(s, Z)` le long de l'axe en plan ;
+  2. **(b) Ensuite — ligne rouge ajustée** : `<ProfAlign>` en pentes + raccordements paraboliques (`<PVI>` / `<ParaCurve>`) avec diagnostic ARP 2022 (déclivités, rayons saillants et rentrants).
+  - Format exact accepté par COVADIS à confirmer par YannFR81 au premier import.
+
+### Sorties prévues
+| Fichier | Contenu |
+|---|---|
+| `rives_et_bords.dxf` / `.gpkg` | calques / couches `RIVE_GAUCHE`, `RIVE_DROITE`, `BORD_CHAUSSEE` |
+| `profil_long_travers.csv` | `abscisse ; Z_axe ; larg_g ; larg_d ; devers_g ; devers_d ; source_largeur ; nb_pts_sol` |
+| `axe_plan.xml` (enrichi) | `<Alignment>` avec `<CoordGeom>` + `<Profile>` (`<ProfSurf>`, puis `<ProfAlign>`) |
+| Rapport HTML | largeurs, dévers G/D, couverture Z (ponts / couvert végétal), avertissement écart ortho/LiDAR |
+
+### Essai de référence attendu
+- Quelques points de rive cliqués par YannFR81 (seuil **`≤ 0,20 m`**) ;
+- Si disponible, quelques altitudes connues (levé terrain ou repère NGF) pour contrôler le profil en long `Z(s)`.
+

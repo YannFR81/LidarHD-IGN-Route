@@ -112,7 +112,7 @@ def ecrire_csv_elements(chemin, resultat):
     os.makedirs(os.path.dirname(os.path.abspath(chemin)), exist_ok=True)
     colonnes = [
         "num", "type", "abscisse_debut", "abscisse_fin", "longueur",
-        "rayon", "param_A", "ecart_maxi", "devers_arp", "devers_mesure", "diagnostic", "details_arp",
+        "rayon", "param_A", "ecart_maxi", "nb_douteux", "devers_arp", "devers_mesure", "diagnostic", "details_arp",
     ]
     with open(chemin, "w", encoding="utf-8-sig", newline="") as f:
         w = csv.writer(f, delimiter=";")
@@ -127,6 +127,7 @@ def ecrire_csv_elements(chemin, resultat):
                 f"{el.rayon:.2f}" if el.rayon is not None else "",
                 f"{el.param_a:.2f}" if el.param_a is not None else "",
                 f"{el.ecart_maxi:.3f}",
+                el.nb_douteux,
                 f"{el.devers_arp:.2f}" if el.devers_arp is not None else "",
                 f"{el.devers_mesure:.2f}" if el.devers_mesure is not None else "",
                 el.diagnostic,
@@ -153,6 +154,7 @@ def html_rapport_axe_plan(nom_route, resultat, params_arp=None):
         f"<tr><th>Nombre d’éléments</th><td>{len(elems)}</td></tr>",
         f"<tr><th>Écart maximal aux points fiables</th><td>{resultat.ecart_maxi:.3f} m</td></tr>",
         f"<tr><th>Écart moyen</th><td>{resultat.ecart_moyen:.3f} m</td></tr>",
+        f"<tr><th>Points douteux (exclus du contrôle)</th><td>{len(resultat.points_douteux)}</td></tr>",
         f"<tr><th>Bilan ARP</th><td>Conformes : {compteur.get('conforme', 0)} | "
         f"Hors règle : {compteur.get('hors règle', 0)} | "
         f"Non contrôlés : {compteur.get('non contrôlé', 0)}</td></tr>",
@@ -179,6 +181,15 @@ def html_rapport_axe_plan(nom_route, resultat, params_arp=None):
             f"<td class='{cls}'>{e(el.diagnostic)}</td><td>{e(el.details_arp)}</td></tr>"
         )
     lignes.append("</table>")
+    if resultat.points_douteux:
+        lignes.append("<h2>Points douteux exclus du contrôle de tolérance</h2><table>")
+        lignes.append("<tr><th>Point n°</th><th>Abscisse (m)</th><th>Écart local aux voisins (m)</th><th>Écart à l’axe (m)</th></tr>")
+        for pt in resultat.points_douteux:
+            lignes.append(
+                f"<tr><td>{pt['index']}</td><td>{pt['abscisse']:.1f}</td>"
+                f"<td class='alerte'>{pt['ecart_local']:.3f}</td><td>{pt['ecart_axe']:.3f}</td></tr>"
+            )
+        lignes.append("</table>")
     lignes.append(f"<p class='note'>{e(ATTRIBUTION_IGN)} — {e(GENERATEUR)}</p></body></html>")
     return "\n".join(lignes)
 

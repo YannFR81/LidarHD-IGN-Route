@@ -392,8 +392,19 @@ class FenetreLidarRoute(QDialog):
         fp.addRow(self.ck_arp_rapport)
 
         self.ck_plan_qgis = QCheckBox("Charger l’axe en plan dans QGIS")
-        self.ck_plan_qgis.setChecked(False)
+        self.ck_plan_qgis.setChecked(True)
         fp.addRow(self.ck_plan_qgis)
+
+        self.bouton_calc_plan = QPushButton("Calculer et prévisualiser l’axe en plan")
+        self.bouton_calc_plan.setToolTip(
+            "Calcule l’axe en plan (droites, arcs, clothoïdes) et le contrôle ARP 2022, puis l’affiche dans QGIS."
+        )
+        self.bouton_calc_plan.clicked.connect(self._calculer_axe_plan)
+        fp.addRow(self.bouton_calc_plan)
+
+        self.lab_etat_plan = QLabel("Axe en plan non calculé.")
+        self.lab_etat_plan.setWordWrap(True)
+        fp.addRow(self.lab_etat_plan)
 
         hb_plan = QHBoxLayout()
         self.bouton_landxml = QPushButton("Exporter LandXML 1.2 (COVADIS)")
@@ -783,6 +794,47 @@ class FenetreLidarRoute(QDialog):
         self._info("Export %s recalé écrit : %s" % (fmt.upper(), chemin))
         self.iface.messageBar().pushSuccess("LiDAR HD IGN Route", "Export %s écrit : %s" % (fmt.upper(), chemin))
 
+    def _calculer_axe_plan(self):
+        if not self.dernier_recalage:
+            self._info("Lancez d’abord « Recaler l’axe ».", erreur=True)
+            return
+        self._sauver()
+        from .axe_plan import ParametresARP
+        from .moteur import ErreurMoteur, calculer_axe_plan_recalage
+        arp = ParametresARP(
+            categorie=self.cb_cat_arp.currentData(),
+            v85=self.sp_v85.value(),
+            largeur_voie=self.sp_larg_voie.value(),
+            nb_voies=int(self.sp_nb_voies.value()),
+        )
+        QApplication.setOverrideCursor(enum(Qt, "CursorShape", "WaitCursor"))
+        try:
+            _, resume = calculer_axe_plan_recalage(
+                self.dernier_recalage, params_arp=arp,
+                seuil_ecart=self.sp_tol_plan.value(),
+                autoriser_clothoides=self.ck_clothoides.isChecked(),
+                avec_arp=self.ck_arp_rapport.isChecked(),
+                charger_qgis=self.ck_plan_qgis.isChecked(),
+            )
+        except (ErreurMoteur, Exception) as e:
+            self._info("Échec calcul axe en plan : %s" % e, erreur=True)
+            return
+        finally:
+            QApplication.restoreOverrideCursor()
+        tol = self.sp_tol_plan.value()
+        mode_txt = "G2" if resume.get("est_g2", True) else "secours G1"
+        dout_txt = (" hors %d point(s) douteux" % resume["nb_douteux"]) if resume.get("nb_douteux") else ""
+        etat_tol = "OK" if resume["ecart_maxi"] <= tol else ("attention : > tolérance %.2f m" % tol)
+        msg = "Axe en plan %s : %d élément(s), écart maxi %.2f m%s (%s), %d alerte(s) ARP" % (
+            mode_txt, resume["nb_elements"], resume["ecart_maxi"], dout_txt, etat_tol, resume["hors_regle"],
+        )
+        self.lab_etat_plan.setText(msg)
+        self._info(msg, erreur=(resume["ecart_maxi"] > tol))
+        if resume["ecart_maxi"] <= tol:
+            self.iface.messageBar().pushSuccess("LiDAR HD IGN Route — Axe en plan", msg)
+        else:
+            self.iface.messageBar().pushWarning("LiDAR HD IGN Route — Axe en plan", msg)
+
     def _exporter_axe_plan(self, fmt):
         if not self.dernier_recalage:
             self._info("Lancez d’abord « Recaler l’axe ».", erreur=True)
@@ -811,13 +863,19 @@ class FenetreLidarRoute(QDialog):
         finally:
             QApplication.restoreOverrideCursor()
         cle = "landxml" if fmt == "landxml" else "dxf_axe_plan"
-        msg = "Axe en plan (%s) : %d élément(s), écart maxi %.2f m, %d alerte(s) ARP — %s" % (
+        tol = self.sp_tol_plan.value()
+        dout_txt = (" hors %d pt(s) douteux" % resume["nb_douteux"]) if resume.get("nb_douteux") else ""
+        msg = "Axe en plan (%s) : %d élément(s), écart maxi %.2f m%s, %d alerte(s) ARP — %s" % (
             "LandXML 1.2" if fmt == "landxml" else "DXF",
-            resume["nb_elements"], resume["ecart_maxi"], resume["hors_regle"],
+            resume["nb_elements"], resume["ecart_maxi"], dout_txt, resume["hors_regle"],
             sorties.get(cle, self.dernier_recalage["dossier"]),
         )
-        self._info(msg)
-        self.iface.messageBar().pushSuccess("LiDAR HD IGN Route — Axe en plan", msg)
+        self.lab_etat_plan.setText(msg)
+        self._info(msg, erreur=(resume["ecart_maxi"] > tol))
+        if resume["ecart_maxi"] <= tol:
+            self.iface.messageBar().pushSuccess("LiDAR HD IGN Route — Axe en plan", msg)
+        else:
+            self.iface.messageBar().pushWarning("LiDAR HD IGN Route — Axe en plan", msg)
 
     def _progression(self, valeur):
         self.barre.setValue(int(valeur))

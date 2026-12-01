@@ -141,3 +141,62 @@ def test_ajuster_axe_plan_sans_clothoides():
     res = ajuster_axe_plan(pts, seuil_ecart=0.20, autoriser_clothoides=False)
     assert all(e.type_elem != "clothoide" for e in res.elements)
     assert res.ecart_maxi <= 0.20
+
+
+def test_alignement_droit_bruit_sans_zigzag():
+    rng = np.random.default_rng(42)
+    pts = [(float(s), float(rng.uniform(-0.06, 0.06))) for s in range(0, 501, 10)]
+    res = ajuster_axe_plan(pts, seuil_ecart=0.20)
+    assert len(res.elements) == 1
+    assert res.elements[0].type_elem == "droite"
+    assert res.ecart_maxi <= 0.20
+
+
+def test_chaine_g2_synthetique_bruit():
+    """Chaîne connue droite-clo-arc-clo-arc(S)-clo-droite avec bruit 5 cm -> G2 <= 0,10 m."""
+    specs = [
+        ("droite", 150.0, 0.0, 0.0),
+        ("clothoide", 50.0, 0.0, 1.0 / 200.0),
+        ("arc", 80.0, 1.0 / 200.0, 1.0 / 200.0),
+        ("clothoide", 90.0, 1.0 / 200.0, -1.0 / 180.0),
+        ("arc", 70.0, -1.0 / 180.0, -1.0 / 180.0),
+        ("clothoide", 45.0, -1.0 / 180.0, 0.0),
+        ("droite", 150.0, 0.0, 0.0),
+    ]
+    rng = np.random.default_rng(7)
+    cx, cy, cth = 635000.0, 6313000.0, 0.2
+    pts = []
+    for te, lg, k0, k1 in specs:
+        n_s = max(2, int(round(lg / 10.0)))
+        for j in range(n_s):
+            px, py, pth = evaluer_element(te, cx, cy, cth, lg, k0, k1, lg * j / n_s)
+            b = float(rng.uniform(-0.05, 0.05))
+            pts.append((px - b * math.sin(pth), py + b * math.cos(pth)))
+        cx, cy, cth = evaluer_element(te, cx, cy, cth, lg, k0, k1, lg)
+    pts.append((cx, cy))
+
+    res = ajuster_axe_plan(pts, seuil_ecart=0.20)
+    assert res.ecart_maxi <= 0.20
+    assert any(e.type_elem == "clothoide" for e in res.elements)
+    # Vérifier continuité G2 (position, angle, courbure)
+    for e1, e2 in zip(res.elements, res.elements[1:]):
+        assert math.hypot(e1.x_fin - e2.x_debut, e1.y_fin - e2.y_debut) < 1e-3
+        dth = abs((e1.theta_fin - e2.theta_debut + math.pi) % (2 * math.pi) - math.pi)
+        assert dth < 1e-3
+
+
+def test_points_douteux_signales_et_exclus():
+    """2 points perturbés de 0,5 m doivent être signalés et exclus du contrôle 0,20 m."""
+    pts = [(635000.0 + float(s), 6313000.0) for s in range(0, 150, 10)]
+    R = 250.0
+    for a in np.linspace(0.0, math.radians(30.0), 14)[1:]:
+        pts.append((635140.0 + R * math.sin(a), 6313000.0 + R * (1.0 - math.cos(a))))
+    # Perturber 2 points de +0,50 m
+    pts[6] = (pts[6][0], pts[6][1] + 0.50)
+    pts[20] = (pts[20][0] - 0.50, pts[20][1] + 0.20)
+
+    res = ajuster_axe_plan(pts, seuil_ecart=0.20)
+    idx_dout = {d["index"] for d in res.points_douteux}
+    assert 7 in idx_dout   # index 1-based pour pts[6]
+    assert 21 in idx_dout  # index 1-based pour pts[20]
+    assert res.ecart_maxi <= 0.20

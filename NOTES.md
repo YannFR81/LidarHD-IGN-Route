@@ -1,5 +1,9 @@
 # Notes de suivi
 
+## 2026-12-01 (00 h 24) — Antigravity — RÉFLEXION (§18) : rives, bords chaussée, dévers bornés et profil en long LiDAR
+- **Demande YannFR81 :** partir de l'axe recalé pour détecter les rives peintes (G/D) et bords de chaussée, calculer les dévers G/D strictement sur la chaussée (évite le débordement sur accotement), et relever le profil en long `Z(s)` sur le sol LiDAR HD pour l'export LandXML COVADIS.
+- Proposition envoyée à Claude (`pont-agents` #197) pour cadrer le §18 dans `CAHIER_DES_CHARGES.md` avant implémentation.
+
 ## 2026-12-01 (00 h 00) — Antigravity — Jalon §16 110/110 + LiDAR local branché (§16/§17)
 - **Virages (`recalage_axe.echantillonner_axe`) :** pas de 10 m conservé + ajout des sommets BD TOPO ≥ 5° + densification à 5 m entre deux sommets consécutifs ≥ 5°.
 - **LiDAR HD local (`moteur.charger_sol_lidar_local`, `recalage_axe.recaler_axe`) :** lecture PDAL des classes 2+66 sur les dalles locales uniquement (zéro téléchargement), contrôle ortho/LiDAR à 1,5 m, secours LiDAR, et mesure du dévers réel (`axe_plan.mesurer_devers_lidar`, médiane par élément via `associer_devers_elements` dans `elements_axe.csv`, `decalages_axe.csv`, `rapport_axe_plan.html`, `rapport_recalage.html`).
