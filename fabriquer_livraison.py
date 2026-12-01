@@ -35,7 +35,10 @@ Contenu du dossier
 ------------
 - Windows 10 ou 11, 64 bits (le .exe ne fonctionne pas sous Windows 32 bits).
 - QGIS 3.34 ou plus récent (LTR conseillée), installateur OSGeo4W ou installateur classique : PDAL,
-  pdal_wrench et GDAL sont fournis avec QGIS, rien d'autre à installer.
+  pdal_wrench et GDAL sont fournis avec QGIS.
+- Facultatif : le module Python de PDAL (paquet OSGeo4W « python3-pdal »). Il sert à l'éclaircissement du
+  nuage et au contrôle par le sol LiDAR (dévers réel) du recalage de l'axe ; sans lui, ces deux options ne
+  fonctionnent pas, le reste oui.
 - Google Chrome ou Microsoft Edge (fenêtre du programme de téléchargement).
 - Accès à internet vers data.geopf.fr (Géoplateforme IGN) ; derrière un proxy d'entreprise, régler le proxy
   dans QGIS (Préférences > Options > Réseau) ; le programme de téléchargement utilise celui de Windows.
@@ -65,6 +68,11 @@ bloque, il faut leur demander de l'autoriser.
 2. QGIS > LiDAR HD IGN Route > onglet « Tronçon » > « Ouvrir un tronçon… » > choisir ce fichier ;
    onglet « Sources et sorties » : dossier des dalles, dossier de sortie, système de coordonnées (CC44…) ;
    « Lancer ».
+3. Recalage et axe en plan (onglet « Recalage de l'axe ») : « Recaler l'axe » (ortho IGN 20 cm), puis
+   « Calculer et prévisualiser l'axe en plan » : droites (rouge), arcs (bleu, R = … m), clothoïdes (violet) et
+   points douteux (orange, exclus du contrôle de tolérance) s'affichent dans QGIS ; barre de progression et
+   bouton Annuler. Ensuite « Exporter LandXML 1.2 (COVADIS) » ou « Exporter DXF axe en plan ». Exports du
+   recalage brut : KML et DXF.
 
 Données IGN – LiDAR HD, Licence Ouverte Etalab 2.0.
 """
