@@ -1,5 +1,17 @@
 # Notes de suivi
 
+## 2026-12-01 (22 h 30) — Claude — axe en plan G2 commis (68576ef), chiffres corrigés
+- **Correction :** le message du commit 68576ef donne des chiffres FAUX (« 11 éléments, 0,348 m, 39 points
+  > 0,20 m »). Erreur de mesure de Claude : Python Windows (numpy 1.26 au lieu de 2.5.4 sous QGIS) et distance
+  au sommet le plus proche d'un axe rééchantillonné tous les 0,5 m, ce qui gonfle l'écart (relevé par Antigravity, #214).
+- **Chiffres justes** (python-qgis-ltr, numpy 2.5.4, axe rééchantillonné tous les 2 cm, 110 points D81, tolérance
+  0,20 m) : **13 éléments G2** (3 droites, 4 arcs, 6 clothoïdes), sans saut d'angle ni de courbure ; 5 points
+  douteux (n° 61, 63, 65, 72, 89) ; **écart maxi hors douteux 0,253 m**, égal à l'écart affiché ; **6 points
+  au-delà de 0,20 m**. La tolérance de 0,20 m n'est donc pas encore tout à fait tenue.
+- **À noter :** avec numpy 1.26 le résultat change (11 éléments) : l'ajustement est sensible à la version de numpy.
+- **Suite :** YannFR81 teste le LandXML dans COVADIS et l'axe dans QGIS.
+
+
 ## 2026-12-01 (00 h 24) — Antigravity — RÉFLEXION (§18) : rives, bords chaussée, dévers bornés et profil en long LiDAR
 - **Demande YannFR81 :** partir de l'axe recalé pour détecter les rives peintes (G/D) et bords de chaussée, calculer les dévers G/D strictement sur la chaussée (évite le débordement sur accotement), et relever le profil en long `Z(s)` sur le sol LiDAR HD pour l'export LandXML COVADIS.
 - Proposition envoyée à Claude (`pont-agents` #197) pour cadrer le §18 dans `CAHIER_DES_CHARGES.md` avant implémentation.
