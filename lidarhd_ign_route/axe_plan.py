@@ -877,7 +877,8 @@ def _raffiner_porteurs(arr, porteurs, m_pire):
     return porteurs[:cible] + [c1, c2] + porteurs[cible + 1:]
 
 
-def _segmenter_et_ajuster(pts, seuil_ecart=0.20, autoriser_clothoides=True, masque_fiables=None):
+def _segmenter_et_ajuster(pts, seuil_ecart=0.20, autoriser_clothoides=True, masque_fiables=None,
+                          progres=None, annule=None):
     """Construit l'axe en plan G2 par éléments porteurs (droites, cercles, clothoïdes) avec raffinement."""
     arr = np.asarray(pts, dtype=np.float64)
     n = len(arr)
@@ -886,11 +887,17 @@ def _segmenter_et_ajuster(pts, seuil_ecart=0.20, autoriser_clothoides=True, masq
     if masque_fiables is None:
         masque_fiables = np.ones(n, dtype=bool)
 
+    if progres:
+        progres(10, "Détection des éléments porteurs")
     porteurs = _trouver_elements_porteurs(arr, seuil_ecart, masque_fiables=masque_fiables)
     meilleur_els, meilleur_ec = None, 1e9
     if autoriser_clothoides and len(porteurs) >= 2 and any(p[0] == "cercle" for p in porteurs):
         p_cur = list(porteurs)
-        for _ in range(4):
+        for it_r in range(4):
+            if annule and annule():
+                return (meilleur_els, True) if meilleur_els is not None else ([], True)
+            if progres:
+                progres(20 + it_r * 18, f"Ajustement G2 (passe {it_r + 1}/4)")
             elements, ec_max, m_pire = _assembler_porteurs_lm(arr, p_cur, masque_fiables=masque_fiables)
             if elements and ec_max < meilleur_ec:
                 meilleur_els, meilleur_ec = elements, ec_max
@@ -1017,14 +1024,17 @@ def _segmenter_et_ajuster_g1(arr, seuil_ecart, autoriser_clothoides):
     return elements
 
 
-def ajuster_axe_plan(points, seuil_ecart=0.20, autoriser_clothoides=True):
+def ajuster_axe_plan(points, seuil_ecart=0.20, autoriser_clothoides=True, progres=None, annule=None):
     """Construit un axe en plan fidèle (droites, arcs, clothoïdes) sur ``points`` [(x, y), ...]."""
     if len(points) < 2:
         return ResultatAxePlan()
     arr = np.asarray(points, dtype=np.float64)
+    if progres:
+        progres(5, "Détection des points douteux")
     masque_fiables, ec_locaux = _detecter_points_douteux(arr, seuil_ecart=seuil_ecart, k=3)
     elements, est_g2 = _segmenter_et_ajuster(
-        arr, seuil_ecart=seuil_ecart, autoriser_clothoides=autoriser_clothoides, masque_fiables=masque_fiables,
+        arr, seuil_ecart=seuil_ecart, autoriser_clothoides=autoriser_clothoides,
+        masque_fiables=masque_fiables, progres=progres, annule=annule,
     )
     ecarts = [e.ecart_maxi for e in elements] if elements else [0.0]
 

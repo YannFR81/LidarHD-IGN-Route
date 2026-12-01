@@ -910,7 +910,7 @@ def _ajouter_axe_plan_au_projet(plans, nom):
 
 def calculer_axe_plan_recalage(
     r, params_arp=None, seuil_ecart=0.20,
-    autoriser_clothoides=True, avec_arp=True, charger_qgis=True,
+    autoriser_clothoides=True, avec_arp=True, charger_qgis=True, tache=None,
 ):
     """Calcule l’axe en plan sur les portions recalées, met en cache le résultat et l’affiche dans QGIS."""
     from .axe_plan import ParametresARP, ajuster_axe_plan, associer_devers_elements, diagnostiquer_arp
@@ -924,8 +924,28 @@ def calculer_axe_plan_recalage(
     cle_params = (arp.categorie, arp.v85, arp.largeur_voie, arp.nb_voies,
                   round(seuil_ecart, 4), bool(autoriser_clothoides), bool(avec_arp))
     plans = []
-    for pts in portions:
-        res_plan = ajuster_axe_plan(pts, seuil_ecart=seuil_ecart, autoriser_clothoides=autoriser_clothoides)
+    n_port = len(portions)
+    for idx_p, pts in enumerate(portions):
+        if tache and tache.isCanceled():
+            raise Annulation()
+
+        def _prog(pct, txt):
+            if tache is not None:
+                if tache.isCanceled():
+                    raise Annulation()
+                tache.etape = txt
+                tache.setProgress(int((idx_p * 100 + pct) / n_port))
+
+        res_plan = ajuster_axe_plan(
+            pts, seuil_ecart=seuil_ecart, autoriser_clothoides=autoriser_clothoides,
+            progres=_prog if tache else None,
+            annule=(tache.isCanceled if tache else None),
+        )
+        if tache and tache.isCanceled():
+            raise Annulation()
+        if tache:
+            tache.etape = "Diagnostic ARP 2022 et dévers"
+            tache.setProgress(92)
         associer_devers_elements(res_plan, r["resultat"].profils)
         if avec_arp:
             diagnostiquer_arp(res_plan, arp)
@@ -946,7 +966,45 @@ def calculer_axe_plan_recalage(
     r["plans_cles"] = cle_params
     r["plans_arp"] = arp
     r["axe_plan"] = resume
+    if tache:
+        tache.setProgress(100)
     return plans, resume
+
+
+class TacheAxePlan(QgsTask):
+    """Tâche de fond pour l’ajustement G2 de l’axe en plan (barre de progression + annulation)."""
+
+    def __init__(self, r, params_arp, seuil_ecart, autoriser_clothoides, avec_arp, rappel, fmt_export=None):
+        nom = r.get("route") or "axe"
+        super().__init__("Calcul axe en plan — %s" % nom, enum(QgsTask, "Flag", "CanCancel"))
+        self.r = r
+        self.params_arp = params_arp
+        self.seuil_ecart = seuil_ecart
+        self.autoriser_clothoides = autoriser_clothoides
+        self.avec_arp = avec_arp
+        self.rappel = rappel
+        self.fmt_export = fmt_export
+        self.plans = None
+        self.resume = None
+        self.erreur = None
+        self.etape = "Initialisation"
+
+    def run(self):
+        try:
+            self.plans, self.resume = calculer_axe_plan_recalage(
+                self.r, params_arp=self.params_arp, seuil_ecart=self.seuil_ecart,
+                autoriser_clothoides=self.autoriser_clothoides, avec_arp=self.avec_arp,
+                charger_qgis=False, tache=self,
+            )
+            return True
+        except Annulation:
+            self.erreur = "Calcul de l’axe en plan annulé."
+        except (ErreurMoteur, Exception) as e:
+            self.erreur = str(e) if isinstance(e, ErreurMoteur) else ("Erreur inattendue :\n" + traceback.format_exc())
+        return False
+
+    def finished(self, ok):
+        self.rappel(self, ok)
 
 
 def exporter_axe_plan_recalage(
