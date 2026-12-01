@@ -61,7 +61,8 @@ def _decode_jpeg_defaut(data):
         im = QImage.fromData(data)
         if im.isNull():
             raise ErreurWMTS("image JPEG invalide ou vide")
-        im = im.convertToFormat(QImage.Format_RGB888)
+        fmt_rgb = QImage.Format.Format_RGB888 if hasattr(QImage, "Format") else QImage.Format_RGB888
+        im = im.convertToFormat(fmt_rgb)
         ptr = im.constBits()
         ptr.setsize(im.sizeInBytes())
         arr = np.frombuffer(ptr, np.uint8).reshape(im.height(), im.bytesPerLine())
