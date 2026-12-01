@@ -3,7 +3,10 @@
 import os
 
 from qgis.PyQt.QtGui import QIcon
-from qgis.PyQt.QtWidgets import QAction
+try:
+    from qgis.PyQt.QtGui import QAction        # Qt6 (QGIS 4)
+except ImportError:
+    from qgis.PyQt.QtWidgets import QAction    # Qt5 (QGIS 3)
 
 NOM = "LiDAR HD IGN Route"
 

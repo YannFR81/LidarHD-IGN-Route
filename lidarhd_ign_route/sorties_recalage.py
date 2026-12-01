@@ -203,7 +203,7 @@ def _ecrire_couche_gpkg(couche, chemin_gpkg, nom_couche):
     if os.path.exists(chemin_gpkg):
         opts.actionOnExistingFile = enum(QgsVectorFileWriter, "ActionOnExistingFile", "CreateOrOverwriteLayer")
     err, msg, _, _ = QgsVectorFileWriter.writeAsVectorFormatV3(couche, chemin_gpkg, QgsCoordinateTransformContext(), opts)
-    if err != QgsVectorFileWriter.NoError:
+    if err != enum(QgsVectorFileWriter, "WriterError", "NoError"):
         raise RuntimeError(f"Erreur écriture GPKG ({nom_couche}) : {msg}")
 
 

@@ -871,7 +871,10 @@ def _ajouter_axe_plan_au_projet(plans, nom):
 
         pal = QgsPalLayerSettings()
         pal.fieldName = "etiquette"
-        pal.placement = enum(QgsPalLayerSettings, "Placement", "Line")
+        try:
+            pal.placement = Qgis.LabelPlacement.Line          # QGIS ≥ 3.26, seul nom en QGIS 4
+        except AttributeError:
+            pal.placement = enum(QgsPalLayerSettings, "Placement", "Line")
         fmt = QgsTextFormat()
         fmt.setFont(QFont("Segoe UI", 9, QFont.Weight.Bold if hasattr(QFont, "Weight") else 75))
         fmt.setSize(9)
