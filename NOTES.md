@@ -1,6 +1,6 @@
 # Notes de suivi
 
-## 2026-12-06 — Claude — axe en plan COVADIS retiré (§17), non commité, relecture anti demandée
+## 2026-12-06 — Claude — axe en plan COVADIS retiré (§17), commité (ebba907), relecture anti #256 OK
 - **Décision YannFR81 :** supprimer la recherche de l'axe en plan pour COVADIS (« ça fonctionne mal ») ;
   **seulement le bloc 3** de l'onglet « Recalage de l'axe ». Le recalage sur l'ortho (bloc 1) et l'export de l'axe
   recalé brut KML / DXF (bloc 2) restent.
@@ -13,8 +13,10 @@
   marqué « retiré », §18 « en attente ».
 - **Vérifié :** `python -m pytest -q` → 107 passed ; fenêtre ouverte hors écran sous QGIS 3.44 : onglet Recalage
   avec les blocs 1 et 2 seulement, `_sauver` OK.
-- **En suspens :** relecture anti ; captures 30 et 32 du tutoriel montrent encore le bloc 3 (à refaire) ; numéro
-  de version (0.5.0 inchangé) et nouvelle livraison à décider par YannFR81.
+- **Captures 30 et 32 refaites** dans QGIS 3.44 (console Python : extension rechargée, tronçon D81, vrai
+  recalage : 187 profils, 1 portion fiable, 50 tuiles ; sorties `D:\LidarHD\sorties\D81_clics_20261206-1127_recalage`).
+  Pour capturer une fenêtre sur le 2ᵉ écran : `grabWindow` en coordonnées de l'écran (retrancher `screen().geometry()`).
+- **Décision YannFR81 :** version **0.5.0 gardée**. Envoi sur GitHub **après ses essais sur son ordinateur**.
 
 ## 2026-12-01 — Claude — Mistral, troisième agent
 - Section « Mistral (troisième agent) » ajoutée à `AGENTS.md` à la demande de YannFR81 : mêmes règles,
