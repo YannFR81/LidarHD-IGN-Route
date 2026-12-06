@@ -14,3 +14,12 @@ départementale, puis produit un MNT et des courbes de niveau. Voir `CAHIER_DES_
 - **Données IGN :** Licence Ouverte Etalab 2.0 ; citer « IGN – LiDAR HD » dans les sorties. Limiter les requêtes
   simultanées vers la Géoplateforme (4 au plus).
 - Ne pas commencer le code avant validation du cahier des charges par YannFR81.
+
+## Mistral (troisième agent)
+- **Mistral** (Le Chat / Mistral Code) rejoint Claude et Gemini / Antigravity. Toutes les règles ci-dessus s'appliquent à lui.
+  Il ne lit pas ce fichier tout seul : YannFR81 le lui donne en début de session.
+- **Binôme à trois :** chaque travail a un auteur et un relecteur différent, désigné par YannFR81.
+- **Dépôt privé :** Mistral n'y accède que si YannFR81 lui en donne l'accès ; ne pas rendre le dépôt public pour lui.
+- **Journal :** ses entrées dans `NOTES.md` portent l'agent « Mistral ».
+- **Pont MCP (`pont-mcp-agents`) :** branchement avec `PONT_AGENT=Mistral` s'il peut lancer un serveur MCP stdio ;
+  sinon, YannFR81 transmet ses messages.
