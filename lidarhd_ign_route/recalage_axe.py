@@ -570,6 +570,24 @@ def _filtrer_sauts_locaux(resultats, seuil_saut=SEUIL_SAUT_LOCAL):
         r.raison = f"saut local ({pire_ecart:.2f} m > {seuil_saut:.2f} m)"
 
 
+
+def mesurer_devers_lidar(offsets_trans, zs, demi_largeur_voie=3.0):
+    """Mesure le dévers réel (%) par deux demi-pentes robustes sur les points sol LiDAR.
+
+    ``offsets_trans`` (m, positif à droite) et ``zs`` (m) couvrent la largeur de chaussée.
+    Retourne ``(pente_gauche_pct, pente_droite_pct, devers_moyen_pct)`` ou ``None``.
+    """
+    offs = np.asarray(offsets_trans, dtype=np.float64)
+    z = np.asarray(zs, dtype=np.float64)
+    mg = (offs >= -demi_largeur_voie) & (offs <= -0.3)
+    md = (offs >= 0.3) & (offs <= demi_largeur_voie)
+    if np.sum(mg) < 4 or np.sum(md) < 4:
+        return None
+    pg, _ = np.polyfit(offs[mg], z[mg], 1)
+    pd, _ = np.polyfit(offs[md], z[md], 1)
+    return float(round(pg * 100.0, 2)), float(round(pd * 100.0, 2)), float(round(0.5 * (abs(pg) + abs(pd)) * 100.0, 2))
+
+
 def recaler_axe(sommets, lecteur_ortho, precision_planimetrique=2.5,
                 pas=PAS_DEFAUT, lidar_bords_par_abscisse=None, lidar_points_sol=None):
     """Recale un axe BD TOPO sur l'ortho 20 cm tous les ``pas`` mètres.
@@ -577,8 +595,6 @@ def recaler_axe(sommets, lecteur_ortho, precision_planimetrique=2.5,
     Retourne un ``ResultatRecalage`` contenant tous les profils (fiables et non recalés)
     et la liste des portions continues fiables (aucun remplissage sur zones douteuses).
     """
-    from .axe_plan import mesurer_devers_lidar
-
     profils = echantillonner_axe(sommets, pas=pas)
     demi_w = demi_largeur_recherche(precision_planimetrique)
     offs = np.arange(-demi_w, demi_w + 1e-9, PAS_TRANS)

@@ -1,5 +1,25 @@
 # Notes de suivi
 
+## 2026-12-06 — Claude — axe en plan COVADIS retiré (§17), non commité, relecture anti demandée
+- **Décision YannFR81 :** supprimer la recherche de l'axe en plan pour COVADIS (« ça fonctionne mal ») ;
+  **seulement le bloc 3** de l'onglet « Recalage de l'axe ». Le recalage sur l'ortho (bloc 1) et l'export de l'axe
+  recalé brut KML / DXF (bloc 2) restent.
+- **Supprimé :** `axe_plan.py`, `landxml.py`, `tests/test_axe_plan.py`, `scripts/essai_phase4_d81.py`, captures
+  33 à 37 du tutoriel ; dans `moteur.py` : `params_arp`, `_ajouter_axe_plan_au_projet`, `calculer_axe_plan_recalage`,
+  `TacheAxePlan`, `exporter_axe_plan_recalage` ; dans `fenetre.py` : bloc 3, ses méthodes et ses réglages mémorisés.
+- **Gardé :** `mesurer_devers_lidar` (dévers réel mesuré pendant le recalage) déplacé dans `recalage_axe.py`, avec
+  son test dans `tests/test_recalage_axe.py`.
+- **Docs :** tutoriel (section 5, fichiers produits, problèmes), notice de `fabriquer_livraison.py`, cahier §17
+  marqué « retiré », §18 « en attente ».
+- **Vérifié :** `python -m pytest -q` → 107 passed ; fenêtre ouverte hors écran sous QGIS 3.44 : onglet Recalage
+  avec les blocs 1 et 2 seulement, `_sauver` OK.
+- **En suspens :** relecture anti ; captures 30 et 32 du tutoriel montrent encore le bloc 3 (à refaire) ; numéro
+  de version (0.5.0 inchangé) et nouvelle livraison à décider par YannFR81.
+
+## 2026-12-01 — Claude — Mistral, troisième agent
+- Section « Mistral (troisième agent) » ajoutée à `AGENTS.md` à la demande de YannFR81 : mêmes règles,
+  relecteur désigné par YannFR81, accès au dépôt privé seulement si YannFR81 le donne.
+
 ## 2026-12-01 (22 h 30) — Claude — axe en plan G2 commis (68576ef), chiffres corrigés
 - **Correction :** le message du commit 68576ef donne des chiffres FAUX (« 11 éléments, 0,348 m, 39 points
   > 0,20 m »). Erreur de mesure de Claude : Python Windows (numpy 1.26 au lieu de 2.5.4 sous QGIS) et distance

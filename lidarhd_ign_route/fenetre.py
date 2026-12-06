@@ -298,7 +298,7 @@ class FenetreLidarRoute(QDialog):
         return w
 
     def _onglet_recalage(self):
-        """Recalage de l'axe BD TOPO sur l'ortho 20 cm et exports COVADIS (KML, DXF, LandXML 1.2)."""
+        """Recalage de l'axe BD TOPO sur l'ortho 20 cm et export de l'axe recalé (KML, DXF)."""
         w = QWidget()
         v = QVBoxLayout(w)
 
@@ -358,66 +358,6 @@ class FenetreLidarRoute(QDialog):
         fb.addRow(hb_brut)
         self.grp_export_brut.setEnabled(False)
         v.addWidget(self.grp_export_brut)
-
-        # --- Bloc 3 : Axe en plan et normes ARP 2022 (COVADIS) ---
-        self.grp_export_plan = QGroupBox("3. Axe en plan (droites, arcs, clothoïdes) et normes ARP — COVADIS")
-        fp = QFormLayout(self.grp_export_plan)
-
-        self.cb_cat_arp = QComboBox()
-        self.cb_cat_arp.addItem("R1 — Relief faible (80 / 90 km/h)", "R1")
-        self.cb_cat_arp.addItem("R2 — Relief vallonné", "R2")
-        self.cb_cat_arp.addItem("A110 — Artère interurbaine 110 km/h", "A110")
-        self.cb_cat_arp.setToolTip("Catégorie ARP (Cerema 2022) utilisée pour le diagnostic géométrique.")
-        fp.addRow("Catégorie ARP", self.cb_cat_arp)
-
-        hb_v = QHBoxLayout()
-        self.sp_v85 = _spin(50.0, 130.0, 90.0, pas=10.0, decimales=0, suffixe=" km/h")
-        self.sp_larg_voie = _spin(2.5, 5.0, 3.5, pas=0.25, decimales=2, suffixe=" m")
-        self.sp_nb_voies = _spin(1.0, 6.0, 2.0, pas=1.0, decimales=0, suffixe=" voie(s)")
-        hb_v.addWidget(self.sp_v85)
-        hb_v.addWidget(self.sp_larg_voie)
-        hb_v.addWidget(self.sp_nb_voies)
-        fp.addRow("V85 / Chaussée", hb_v)
-
-        self.sp_tol_plan = _spin(0.05, 0.50, 0.20, pas=0.05, decimales=2, suffixe=" m")
-        self.sp_tol_plan.setToolTip("Écart maximal autorisé entre l’axe en plan lissé et les points recalés (0,20 m par défaut).")
-        fp.addRow("Tolérance d’écart max", self.sp_tol_plan)
-
-        self.ck_clothoides = QCheckBox("Autoriser les clothoïdes de raccordement")
-        self.ck_clothoides.setChecked(True)
-        fp.addRow(self.ck_clothoides)
-
-        self.ck_arp_rapport = QCheckBox("Contrôler selon l’ARP 2022 et écrire le rapport HTML + CSV")
-        self.ck_arp_rapport.setChecked(True)
-        fp.addRow(self.ck_arp_rapport)
-
-        self.ck_plan_qgis = QCheckBox("Charger l’axe en plan dans QGIS")
-        self.ck_plan_qgis.setChecked(True)
-        fp.addRow(self.ck_plan_qgis)
-
-        self.bouton_calc_plan = QPushButton("Calculer et prévisualiser l’axe en plan")
-        self.bouton_calc_plan.setToolTip(
-            "Calcule l’axe en plan (droites, arcs, clothoïdes) et le contrôle ARP 2022, puis l’affiche dans QGIS."
-        )
-        self.bouton_calc_plan.clicked.connect(self._calculer_axe_plan)
-        fp.addRow(self.bouton_calc_plan)
-
-        self.lab_etat_plan = QLabel("Axe en plan non calculé.")
-        self.lab_etat_plan.setWordWrap(True)
-        fp.addRow(self.lab_etat_plan)
-
-        hb_plan = QHBoxLayout()
-        self.bouton_landxml = QPushButton("Exporter LandXML 1.2 (COVADIS)")
-        self.bouton_landxml.setToolTip("Exporte l’axe en plan (Line / Curve / Spiral) en LandXML 1.2 pour COVADIS.")
-        self.bouton_landxml.clicked.connect(lambda: self._exporter_axe_plan("landxml"))
-        self.bouton_dxf_plan = QPushButton("Exporter DXF axe en plan")
-        self.bouton_dxf_plan.setToolTip("Exporte l’axe en plan lissé en DXF (calque AXE_PLAN).")
-        self.bouton_dxf_plan.clicked.connect(lambda: self._exporter_axe_plan("dxf"))
-        hb_plan.addWidget(self.bouton_landxml)
-        hb_plan.addWidget(self.bouton_dxf_plan)
-        fp.addRow(hb_plan)
-        self.grp_export_plan.setEnabled(False)
-        v.addWidget(self.grp_export_plan)
 
         v.addStretch()
         return w
@@ -728,12 +668,11 @@ class FenetreLidarRoute(QDialog):
             return
         pas = self.sp_pas_recalage.value()
         demi_l = self.sp_largeur_recalage.value() or None
-        self.tache = TacheRecalage(p, entrees, pas, demi_l, self._recalage_finie, params_arp=None)
+        self.tache = TacheRecalage(p, entrees, pas, demi_l, self._recalage_finie)
         self.tache.progressChanged.connect(self._progression)
         self.bouton_lancer.setEnabled(False)
         self.bouton_recaler.setEnabled(False)
         self.grp_export_brut.setEnabled(False)
-        self.grp_export_plan.setEnabled(False)
         self.barre.setValue(0)
         self.barre.show()
         self.bouton_annuler.show()
@@ -757,7 +696,6 @@ class FenetreLidarRoute(QDialog):
         r = tache.resultat
         self.dernier_recalage = r
         self.grp_export_brut.setEnabled(True)
-        self.grp_export_plan.setEnabled(True)
         nom = os.path.basename(r["dossier"])
         if self.ck_recaler_qgis.isChecked():
             ajouter_recalage_au_projet(r, nom)
@@ -793,125 +731,6 @@ class FenetreLidarRoute(QDialog):
         chemin = sorties.get(fmt, self.dernier_recalage["dossier"])
         self._info("Export %s recalé écrit : %s" % (fmt.upper(), chemin))
         self.iface.messageBar().pushSuccess("LiDAR HD IGN Route", "Export %s écrit : %s" % (fmt.upper(), chemin))
-
-    def _params_axe_plan(self):
-        from .axe_plan import ParametresARP
-        arp = ParametresARP(
-            categorie=self.cb_cat_arp.currentData(),
-            v85=self.sp_v85.value(),
-            largeur_voie=self.sp_larg_voie.value(),
-            nb_voies=int(self.sp_nb_voies.value()),
-        )
-        tol = self.sp_tol_plan.value()
-        clotho = self.ck_clothoides.isChecked()
-        avec_arp = self.ck_arp_rapport.isChecked()
-        cle = (arp.categorie, arp.v85, arp.largeur_voie, arp.nb_voies, round(tol, 4), bool(clotho), bool(avec_arp))
-        return arp, tol, clotho, avec_arp, cle
-
-    def _lancer_tache_axe_plan(self, fmt_export=None):
-        from .moteur import TacheAxePlan
-        arp, tol, clotho, avec_arp, _ = self._params_axe_plan()
-        self.tache = TacheAxePlan(
-            self.dernier_recalage, arp, tol, clotho, avec_arp, self._axe_plan_finie, fmt_export=fmt_export,
-        )
-        self.tache.progressChanged.connect(self._progression)
-        self.bouton_lancer.setEnabled(False)
-        self.bouton_recaler.setEnabled(False)
-        self.bouton_calc_plan.setEnabled(False)
-        self.bouton_landxml.setEnabled(False)
-        self.bouton_dxf_plan.setEnabled(False)
-        self.barre.setValue(0)
-        self.barre.show()
-        self.bouton_annuler.show()
-        self._info("Calcul de l’axe en plan G2 en cours…")
-        QgsApplication.taskManager().addTask(self.tache)
-
-    def _calculer_axe_plan(self):
-        if not self.dernier_recalage:
-            self._info("Lancez d’abord « Recaler l’axe ».", erreur=True)
-            return
-        self._sauver()
-        self._lancer_tache_axe_plan(fmt_export=None)
-
-    def _axe_plan_finie(self, tache, ok):
-        from .moteur import _ajouter_axe_plan_au_projet, exporter_axe_plan_recalage
-
-        self.tache = None
-        self.bouton_lancer.setEnabled(True)
-        self.bouton_recaler.setEnabled(True)
-        self.bouton_calc_plan.setEnabled(True)
-        self.bouton_landxml.setEnabled(True)
-        self.bouton_dxf_plan.setEnabled(True)
-        self.barre.hide()
-        self.bouton_annuler.hide()
-        titre = "LiDAR HD IGN Route — Axe en plan"
-        if not ok:
-            self._info(tache.erreur or "Échec calcul axe en plan.", erreur=True)
-            self.iface.messageBar().pushCritical(titre, (tache.erreur or "Échec").splitlines()[0])
-            return
-
-        r = tache.r
-        if self.ck_plan_qgis.isChecked():
-            _ajouter_axe_plan_au_projet(tache.plans, r.get("route") or "axe")
-
-        if tache.fmt_export:
-            self._finaliser_export_axe_plan(tache.fmt_export)
-            return
-
-        resume = tache.resume
-        tol = self.sp_tol_plan.value()
-        mode_txt = "G2" if resume.get("est_g2", True) else "secours G1"
-        dout_txt = (" hors %d point(s) douteux" % resume["nb_douteux"]) if resume.get("nb_douteux") else ""
-        etat_tol = "OK" if resume["ecart_maxi"] <= tol else ("attention : > tolérance %.2f m" % tol)
-        msg = "Axe en plan %s : %d élément(s), écart maxi %.2f m%s (%s), %d alerte(s) ARP" % (
-            mode_txt, resume["nb_elements"], resume["ecart_maxi"], dout_txt, etat_tol, resume["hors_regle"],
-        )
-        self.lab_etat_plan.setText(msg)
-        self._info(msg, erreur=(resume["ecart_maxi"] > tol))
-        if resume["ecart_maxi"] <= tol:
-            self.iface.messageBar().pushSuccess(titre, msg)
-        else:
-            self.iface.messageBar().pushWarning(titre, msg)
-
-    def _finaliser_export_axe_plan(self, fmt):
-        from .moteur import ErreurMoteur, exporter_axe_plan_recalage
-        arp, tol, clotho, avec_arp, _ = self._params_axe_plan()
-        QApplication.setOverrideCursor(enum(Qt, "CursorShape", "WaitCursor"))
-        try:
-            sorties, resume = exporter_axe_plan_recalage(
-                self.dernier_recalage, fmt=fmt, params_arp=arp,
-                seuil_ecart=tol, autoriser_clothoides=clotho,
-                avec_arp_et_rapport=avec_arp, charger_qgis=self.ck_plan_qgis.isChecked(),
-            )
-        except (ErreurMoteur, Exception) as e:
-            self._info("Échec export axe en plan : %s" % e, erreur=True)
-            return
-        finally:
-            QApplication.restoreOverrideCursor()
-        cle = "landxml" if fmt == "landxml" else "dxf_axe_plan"
-        dout_txt = (" hors %d pt(s) douteux" % resume["nb_douteux"]) if resume.get("nb_douteux") else ""
-        msg = "Axe en plan (%s) : %d élément(s), écart maxi %.2f m%s, %d alerte(s) ARP — %s" % (
-            "LandXML 1.2" if fmt == "landxml" else "DXF",
-            resume["nb_elements"], resume["ecart_maxi"], dout_txt, resume["hors_regle"],
-            sorties.get(cle, self.dernier_recalage["dossier"]),
-        )
-        self.lab_etat_plan.setText(msg)
-        self._info(msg, erreur=(resume["ecart_maxi"] > tol))
-        if resume["ecart_maxi"] <= tol:
-            self.iface.messageBar().pushSuccess("LiDAR HD IGN Route — Axe en plan", msg)
-        else:
-            self.iface.messageBar().pushWarning("LiDAR HD IGN Route — Axe en plan", msg)
-
-    def _exporter_axe_plan(self, fmt):
-        if not self.dernier_recalage:
-            self._info("Lancez d’abord « Recaler l’axe ».", erreur=True)
-            return
-        self._sauver()
-        _, _, _, _, cle = self._params_axe_plan()
-        if self.dernier_recalage.get("plans") and self.dernier_recalage.get("plans_cles") == cle:
-            self._finaliser_export_axe_plan(fmt)
-        else:
-            self._lancer_tache_axe_plan(fmt_export=fmt)
 
     def _progression(self, valeur):
         self.barre.setValue(int(valeur))
@@ -987,11 +806,6 @@ class FenetreLidarRoute(QDialog):
         s.setValue(CLE + "max_points", self.sp_limite.value())
         s.setValue(CLE + "pas_recalage", self.sp_pas_recalage.value())
         s.setValue(CLE + "largeur_recalage", self.sp_largeur_recalage.value())
-        s.setValue(CLE + "cat_arp", self.cb_cat_arp.currentData())
-        s.setValue(CLE + "v85", self.sp_v85.value())
-        s.setValue(CLE + "larg_voie", self.sp_larg_voie.value())
-        s.setValue(CLE + "nb_voies", self.sp_nb_voies.value())
-        s.setValue(CLE + "tol_plan", self.sp_tol_plan.value())
 
     def _appliquer_classes(self, classes):
         for n, ck in self.ck_classes.items():
@@ -1001,9 +815,7 @@ class FenetreLidarRoute(QDialog):
         return {"eclaircir": self.ck_eclaircir, "sortie_nuage": self.ck_nuage, "sortie_complet": self.ck_complet,
                 "sortie_mnt": self.ck_mnt, "sortie_courbes": self.ck_courbes, "sortie_kml": self.ck_kml,
                 "limite": self.ck_limite, "recaler_qgis": self.ck_recaler_qgis,
-                "rec_inclure_bd": self.ck_rec_inclure_bd, "rec_rapport": self.ck_rec_rapport,
-                "clothoides": self.ck_clothoides, "arp_rapport": self.ck_arp_rapport,
-                "plan_qgis": self.ck_plan_qgis}
+                "rec_inclure_bd": self.ck_rec_inclure_bd, "rec_rapport": self.ck_rec_rapport}
 
     def _restaurer(self):
         s = QgsSettings()
@@ -1029,7 +841,7 @@ class FenetreLidarRoute(QDialog):
         defauts = {"eclaircir": False, "sortie_nuage": True, "sortie_mnt": True, "sortie_courbes": True,
                    "sortie_kml": False, "sortie_complet": False,
                    "limite": False, "recaler_qgis": True, "rec_inclure_bd": True,
-                   "rec_rapport": True, "clothoides": True, "arp_rapport": True, "plan_qgis": False}
+                   "rec_rapport": True}
         for cle, ck in self._cases().items():
             ck.setChecked(str(s.value(CLE + cle, defauts[cle])).lower() == "true")
         self.sp_pas.setValue(f("pas_eclaircissement", 1.0))
@@ -1038,12 +850,6 @@ class FenetreLidarRoute(QDialog):
         self.sp_limite.setEnabled(self.ck_limite.isChecked())
         self.sp_pas_recalage.setValue(f("pas_recalage", 10.0))
         self.sp_largeur_recalage.setValue(f("largeur_recalage", 0.0))
-        i = self.cb_cat_arp.findData(s.value(CLE + "cat_arp", "R1"))
-        self.cb_cat_arp.setCurrentIndex(max(i, 0))
-        self.sp_v85.setValue(f("v85", 90.0))
-        self.sp_larg_voie.setValue(f("larg_voie", 3.5))
-        self.sp_nb_voies.setValue(f("nb_voies", 2.0))
-        self.sp_tol_plan.setValue(f("tol_plan", 0.20))
         self.sp_largeur.valueChanged.connect(self._maj_largeurs)
         # dernier tronçon ouvert (sans message s'il a été déplacé ou supprimé)
         dernier = s.value(CLE + "troncon", "")

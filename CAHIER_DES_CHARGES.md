@@ -487,6 +487,10 @@ créneaux et zébras, couche Lambert 93, cache disque désactivé.
 
 ## 17. Axe en plan fidèle et contrôle ARP, export LandXML (phase 4, demande YannFR81 du 2026-11-30)
 
+> **Retiré le 2026-12-06 (décision YannFR81 : « ça fonctionne mal »).** Le bloc 3 de l’onglet « Recalage de l’axe »
+> (axe en plan, diagnostic ARP, exports LandXML et DXF axe en plan) et les modules `axe_plan.py` / `landxml.py` sont
+> supprimés ; le recalage (§16) et ses exports KML / DXF restent. Texte gardé pour mémoire.
+
 But : transformer les points recalés (§16) en un **vrai axe en plan** — alignements droits, arcs, clothoïdes —
 importable dans **COVADIS par LandXML**, et le contrôler selon l'**ARP** (Cerema, *Aménagement des routes
 principales*, édition août 2022, résumé par Antigravity, pont #182 ; chiffres à revérifier dans le guide).
@@ -571,6 +575,8 @@ enchaînées ; angles en grades si `angleUnit="grads"` ; `rot` : `ccw` = virage 
 ---
 
 ## 18. Rives, bords de chaussée, dévers bornés et profil en long LiDAR (réflexion — aucun développement avant retour COVADIS §17)
+
+> **En attente (2026-12-06) :** le §17 a été retiré ; cette réflexion s’appuyait sur l’axe en plan et doit être revue.
 
 ### Préalable
 Aucun développement de cette section ne démarre avant le retour de YannFR81 sur l'import COVADIS de `axe_plan.xml` (§17 : sens des virages, rayons, clothoïdes).

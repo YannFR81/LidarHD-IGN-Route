@@ -39,8 +39,7 @@
 <header>
   <h1>LiDAR HD IGN Route — tutoriel</h1>
   <p class="sous-titre">Télécharger les dalles LiDAR HD d’une route départementale, en extraire le sol dans QGIS
-  (nuage de points, MNT, courbes, DXF), puis recaler l’axe sur la photo aérienne et en tirer un axe en plan
-  (droites, arcs, clothoïdes) pour COVADIS. Version 0.5.0 — YannFR81. Captures réelles de QGIS du 01/12/2026
+  (nuage de points, MNT, courbes, DXF), puis recaler l’axe sur la photo aérienne. Version 0.5.0 — YannFR81. Captures réelles de QGIS du 01/12/2026
   (QGIS 3.44), exemple de la D81 et de la D84 dans le Tarn.</p>
 </header>
 
@@ -51,7 +50,7 @@
     <li><a href="#installation">Installer sur un PC (au travail)</a></li>
     <li><a href="#telechargement">Télécharger les dalles d’une route</a></li>
     <li><a href="#qgis">Découper dans QGIS</a></li>
-    <li><a href="#recalage">Recaler l’axe et faire l’axe en plan pour COVADIS</a></li>
+    <li><a href="#recalage">Recaler l’axe sur la photo aérienne</a></li>
     <li><a href="#resultats">Les fichiers produits</a></li>
     <li><a href="#problemes">En cas de problème</a></li>
   </ol>
@@ -69,12 +68,11 @@
       <td>On y <strong>ouvre le fichier de tronçon</strong> ; elle lit les dalles déjà téléchargées et fait le
       <strong>découpage</strong> : nuage de sol, nuage complet, MNT, courbes de niveau, axe en DXF et KML, rapport.</td></tr>
   <tr><td><strong>Même extension, onglet « Recalage de l’axe »</strong></td>
-      <td>Recale l’axe BD TOPO (décalé de 1 à 3 m) sur la <strong>photo aérienne IGN 20 cm</strong>, puis calcule un
-      <strong>axe en plan</strong> propre (droites, arcs, clothoïdes), le contrôle selon l’<strong>ARP 2022</strong> et
-      l’exporte en <strong>LandXML 1.2 pour COVADIS</strong> ou en DXF.</td></tr>
+      <td>Recale l’axe BD TOPO (décalé de 1 à 3 m) sur la <strong>photo aérienne IGN 20 cm</strong> et
+      exporte l’axe recalé en DXF ou en KML.</td></tr>
 </table>
 <p>Ordre de travail : <strong>1)</strong> programme de téléchargement → <strong>2)</strong> découpage dans QGIS →
-<strong>3)</strong> si besoin, recalage et axe en plan.</p>
+<strong>3)</strong> si besoin, recalage de l’axe.</p>
 
 <h2 id="installation">2. Installer sur un PC (au travail)</h2>
 <h3>Ce qu’il faut</h3>
@@ -229,13 +227,11 @@ liens…</strong> télécharge une liste d’adresses (fichier de cartes.gouv.fr
 <figure><img src="images/27_qgis_resultat_carte.jpg" alt="Résultat dans QGIS">
   <figcaption>Résultat sur la D81 : axe, corridor et nuage de sol, aperçu du tronçon et grille des dalles.</figcaption></figure>
 
-<h2 id="recalage">5. Recaler l’axe et faire l’axe en plan pour COVADIS</h2>
+<h2 id="recalage">5. Recaler l’axe sur la photo aérienne</h2>
 <p>L’axe de la BD TOPO est souvent décalé de 1 à 3 m. L’onglet <strong>Recalage de l’axe</strong> le replace sur la
-route réelle vue sur la <strong>photo aérienne IGN 20 cm</strong>, puis en tire un <strong>axe en plan</strong> de
-projeteur : droites, arcs de cercle et clothoïdes, raccordés sans cassure (ni d’angle ni de courbure). Il fonctionne
-sur le tronçon ouvert dans l’onglet « Tronçon ».</p>
+route réelle vue sur la <strong>photo aérienne IGN 20 cm</strong>. Il fonctionne sur le tronçon ouvert dans l’onglet « Tronçon ».</p>
 <figure><img src="images/30_qgis_onglet_recalage.jpg" alt="Onglet Recalage de l’axe, avant recalage">
-  <figcaption>Onglet « Recalage de l’axe » avant le recalage : les blocs 2 et 3 sont grisés.</figcaption></figure>
+  <figcaption>Onglet « Recalage de l’axe » avant le recalage : le bloc 2 est grisé.</figcaption></figure>
 
 <h3>5.1 Recaler l’axe (bloc 1)</h3>
 <ul>
@@ -251,63 +247,13 @@ dévers réel.</p>
   <figure><img src="images/31_qgis_recalage_en_cours.jpg" alt="Recalage en cours">
     <figcaption>Recalage en cours (barre de progression, bouton d’annulation).</figcaption></figure>
   <figure><img src="images/32_qgis_recalage_pret.jpg" alt="Recalage prêt">
-    <figcaption>« Recalage prêt : 187 profils, 1 portion fiable… » : les blocs 2 et 3 sont actifs.</figcaption></figure>
+    <figcaption>« Recalage prêt : 187 profils, 1 portion fiable… » : le bloc 2 est actif.</figcaption></figure>
 </div>
 
 <h3>5.2 Exporter l’axe recalé brut (bloc 2)</h3>
 <p><strong>Exporter KML recalé</strong> ou <strong>Exporter DXF recalé</strong> : la polyligne recalée telle quelle
 (calques <code>AXE_RECALE</code>, <code>POINTS_RECALES</code>…), avec en option l’axe BD TOPO et les points non recalés,
 le rapport HTML et le CSV des décalages.</p>
-
-<h3>5.3 Calculer l’axe en plan (bloc 3)</h3>
-<ul>
-  <li><strong>Catégorie ARP</strong> (R1, R2, A110), <strong>V85</strong>, largeur et nombre de voies : servent au
-      contrôle selon l’ARP 2022 (rayons minimaux, longueur des clothoïdes, dévers) ;</li>
-  <li><strong>Tolérance d’écart max</strong> : écart permis entre l’axe en plan et les points recalés
-      (<strong>0,20 m</strong> par défaut, 0,50 m au plus) ;</li>
-  <li><strong>Autoriser les clothoïdes</strong>, <strong>Contrôler selon l’ARP 2022</strong> (rapport HTML + CSV),
-      <strong>Charger l’axe en plan dans QGIS</strong>.</li>
-</ul>
-<p>Cliquer sur <strong>Calculer et prévisualiser l’axe en plan</strong>. Le calcul tourne en tâche de fond (10 à 30 s)
-avec une barre de progression et un bouton pour l’arrêter.</p>
-<div class="deux">
-  <figure><img src="images/33_qgis_axe_plan_en_cours.jpg" alt="Calcul de l’axe en plan en cours">
-    <figcaption>« Ajustement G2 (passe 1/4) » : le calcul est en cours.</figcaption></figure>
-  <figure><img src="images/34_qgis_axe_plan_calcule.jpg" alt="Axe en plan calculé">
-    <figcaption>Résultat : nombre d’éléments, écart maxi hors points douteux, alertes ARP.</figcaption></figure>
-</div>
-<p>L’axe en plan s’affiche sur la carte, coloré par type d’élément et étiqueté :</p>
-<ul>
-  <li><span class="pastille" style="background:#dc1e1e"></span><strong>droites</strong> (étiquette L = longueur) ;</li>
-  <li><span class="pastille" style="background:#1565c0"></span><strong>arcs</strong> (R = rayon) ;</li>
-  <li><span class="pastille" style="background:#8e24aa"></span><strong>clothoïdes</strong> (A = paramètre) ;</li>
-  <li><span class="pastille" style="background:#e67e22"></span><strong>points douteux</strong> (orange).</li>
-</ul>
-<figure><img src="images/35_qgis_axe_plan_carte.jpg" alt="Axe en plan de la D81 sur la photo aérienne">
-  <figcaption>D81 : droite L = 464 m, arc R = 145 m, clothoïde A = 102 m, arc R = 143 m, arc R = 428 m, droite
-  L = 305 m, sur la photo aérienne IGN.</figcaption></figure>
-<figure><img src="images/36_qgis_axe_plan_detail.jpg" alt="Détail d’un virage">
-  <figcaption>Détail du virage : l’axe en plan suit le milieu de la chaussée ; un point douteux en orange.</figcaption></figure>
-<div class="note">
-  <strong>Lire le résultat :</strong>
-  <ul>
-    <li><strong>Points douteux</strong> : points recalés qui s’écartent de plus de la tolérance de leurs voisins
-        (reflet, ombre, marquage effacé…). Ils pèsent peu dans le calcul et sont <strong>exclus du contrôle</strong>
-        de la tolérance ; ils sont listés dans le rapport.</li>
-    <li>Si l’écart maxi dépasse la tolérance, le message est en rouge (« attention : &gt; tolérance ») : l’axe reste
-        utilisable, mais il faut regarder les zones concernées dans le rapport.</li>
-    <li><strong>Alertes ARP</strong> : éléments « hors règle » (ex. sur la D81, R = 145 m inférieur au rayon minimal
-        Rm = 240 m de la catégorie R1 à 90 km/h). C’est un diagnostic de l’existant, pas une erreur du calcul.</li>
-  </ul>
-</div>
-
-<h3>5.4 Exporter pour COVADIS</h3>
-<p><strong>Exporter LandXML 1.2 (COVADIS)</strong> écrit <code>axe_plan.xml</code> (éléments Line / Curve / Spiral) à
-importer dans COVADIS ; <strong>Exporter DXF axe en plan</strong> écrit <code>axe_plan.dxf</code> (calque
-<code>AXE_PLAN</code>). Si les réglages n’ont pas changé depuis la prévisualisation, l’export reprend le calcul déjà
-fait.</p>
-<figure><img src="images/37_qgis_export_landxml.jpg" alt="Message après l’export LandXML">
-  <figcaption>Message de QGIS après l’export : 11 éléments, écart maxi, points douteux, alertes ARP, chemin du fichier.</figcaption></figure>
 
 <h2 id="resultats">6. Les fichiers produits</h2>
 <h3>Découpage (sous-dossier daté du dossier de sortie)</h3>
@@ -322,20 +268,15 @@ fait.</p>
   <tr><td><code>corridor.gpkg</code></td><td>Contour du corridor.</td></tr>
   <tr><td><code>rapport.html</code></td><td>Dalles utilisées, dates de vol, nombre de points, densité, alertes.</td></tr>
 </table>
-<h3>Recalage et axe en plan (sous-dossier <code>…_recalage</code>)</h3>
+<h3>Recalage (sous-dossier <code>…_recalage</code>)</h3>
 <table>
   <tr><th>Fichier</th><th>Contenu</th></tr>
   <tr><td><code>axe_bdtopo.gpkg</code></td><td>L’axe BD TOPO d’origine, pour comparer.</td></tr>
   <tr><td><code>axe_recale.gpkg</code>, <code>axe_recale.dxf</code>, <code>axe_recale.kml</code></td><td>Axe recalé brut (polyligne), points recalés et non recalés.</td></tr>
   <tr><td><code>decalages_axe.csv</code>, <code>rapport_recalage.html</code></td><td>Décalage mesuré à chaque profil, note de confiance, contrôle LiDAR.</td></tr>
-  <tr><td><code>axe_plan.xml</code></td><td><strong>LandXML 1.2 pour COVADIS</strong> : droites, arcs, clothoïdes.</td></tr>
-  <tr><td><code>axe_plan.dxf</code></td><td>Axe en plan en DXF (calque AXE_PLAN).</td></tr>
-  <tr><td><code>elements_axe.csv</code>, <code>rapport_axe_plan.html</code></td><td>Liste des éléments (abscisses, longueur, rayon, A,
-      écart, points douteux, dévers ARP et dévers mesuré, diagnostic ARP) et tableau des points douteux.</td></tr>
 </table>
 <div class="note">Altitudes NGF-IGN69, celles des dalles, sans conversion. Classement IGN automatique : à contrôler sur
-profils avant usage en conception. Le MNT est une grille interpolée (ruptures adoucies). L’axe en plan décrit la
-route existante : à vérifier avant de s’en servir comme axe de projet.</div>
+profils avant usage en conception. Le MNT est une grille interpolée (ruptures adoucies).</div>
 
 <h2 id="problemes">7. En cas de problème</h2>
 <table>
@@ -352,9 +293,6 @@ route existante : à vérifier avant de s’en servir comme axe de projet.</div>
   <tr><td>« Dalles LiDAR locales absentes » au recalage</td>
       <td>Le recalage marche sur la photo aérienne seule ; le contrôle LiDAR et le dévers mesuré demandent les dalles
       du tronçon dans le dossier et le module <code>python3-pdal</code>.</td></tr>
-  <tr><td>Écart de l’axe en plan au-delà de la tolérance</td>
-      <td>Regarder les points douteux et les zones signalées dans <code>rapport_axe_plan.html</code> ; relancer avec un
-      pas de profils plus serré, ou accepter l’écart si les zones sont des entrées de carrefour ou des ombres.</td></tr>
   <tr><td>Dalles grises « pas encore publiées »</td>
       <td>Le LiDAR HD n’est pas encore diffusé à cet endroit : rien à faire pour l’instant.</td></tr>
   <tr><td>Rien ne se charge (routes, tracé, photo aérienne)</td>

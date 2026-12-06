@@ -18,6 +18,7 @@ from lidarhd_ign_route.recalage_axe import (
     demi_largeur_recherche,
     detecter_bords_lidar,
     echantillonner_axe,
+    mesurer_devers_lidar,
     recaler_axe,
 )
 
@@ -265,3 +266,14 @@ def test_zebra_axial_centre():
     assert meth == "mediane"
     assert abs(d - 0.0) <= 0.20
 
+
+def test_mesurer_devers_lidar():
+    offs = np.linspace(-3.0, 3.0, 25)
+    # Toit symétrique -2,5 % de chaque côté depuis l'axe (z = 100 - 0.025 * |off|)
+    zs = 100.0 - 0.025 * np.abs(offs)
+    res = mesurer_devers_lidar(offs, zs, demi_largeur_voie=3.0)
+    assert res is not None
+    pg, pd, moy = res
+    assert abs(pg - 2.5) < 0.05
+    assert abs(pd - (-2.5)) < 0.05
+    assert abs(moy - 2.5) < 0.05
