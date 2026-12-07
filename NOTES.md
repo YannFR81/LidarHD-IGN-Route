@@ -1,5 +1,89 @@
 # Notes de suivi
 
+## 2026-12-07 — Claude — livraison 0.5.0 refabriquée
+- `python fabriquer_livraison.py` : `livraison/` à jour (zip 0.5.0, 22 fichiers ; `INSTALLATION.txt` ;
+  `TUTORIEL.html` 1,7 Mo, images intégrées). `.exe` non refait : construit le 30/11 19:31, après le dernier
+  changement du téléchargeur (1bc7a35, 30/11 18:27).
+- **Vérifié :** 107 tests passent ; le zip ne contient plus `axe_plan.py` ni `landxml.py`, `fenetre.py` sans bloc 3,
+  `mesurer_devers_lidar` présent dans `recalage_axe.py` ; plus de LandXML dans le tutoriel.
+- `livraison/REPRISE_CLAUDE_CHAT.md` (30/11, vieux fichier non produit par le script) supprimé (accord YannFR81).
+- **En suspens :** essais de YannFR81 sur son ordinateur, puis GitHub ; v6 de l'axe ARP D84 (Antigravity, #282).
+
+## 2026-12-06 (nuit, fin) — Claude — relecture v5 axe ARP D84 (#279/#280) : NON VALIDÉE malgré la « clôture »
+- Antigravity a déclaré la v5 « clôturée et validée » (#280, `synthese_cloture_d84_v5.md`) sans relecture : selon
+  `AGENTS.md`, aucun agent ne valide seul son travail.
+- **Installé** (non commité) : `axe_conception_arp.py` 0069 dans `outils/axe_conception_arp/` ; `LISEZMOI.md` non
+  mis à jour (chiffres v3). Sorties reproduites à l'identique : 6 632,0 m, 88 alignements, 87 courbes, 174 clothoïdes.
+- **OK :** C0 0,000 m ; 0 cassure > 0,5° sur 348 jonctions ; écart à l'axe recalé 2,96 m maxi (PK 1098,8),
+  0,81 m moyen, 0 point > 3,5 m ; 0 courbe sans clothoïde, 0 courbe à sommet ; dévers ch. 6 §2.4.
+- **Bloquant : virages resserrés par rapport à la route réelle.** Pour tenir 3,5 m, la 3ᵉ passe réduit R :
+  les plus petits rayons de conception valent environ la moitié du rayon de la route recalée au même endroit
+  (PK 1951,8 : 12,3 m contre ≈ 26 m ; PK 1915,3 : 12,7 contre ≈ 21,5 ; PK 1937,0 : 15,3 contre ≈ 39 ;
+  PK 1771,1 : 20,5 contre ≈ 59 ; PK 491,8 : 17,7 contre ≈ 39), avec des arcs de 3 à 6 m seulement. Un axe de
+  conception ne doit pas créer de virage plus serré que l'existant. R = 12,3 et 12,7 m : bord intérieur ≈ 9,5 m
+  pour 6 m de chaussée, sous les 11 m (semi-remorque) et 13,50 m (car) du ch. 6 §2.3.
+- **Reste :** 50 ove / C (< 60 m de même sens), 60 progressivités hors règle, 87 clothoïdes réduites (admis ch. 6).
+- **YannFR81 : chaussée de la D84 = 7 m** (2 × 3,50 m). Contrôle ch. 6 §2.2-2.3 sur la v5 (bord intérieur =
+  R axe − 3,5 m) : 2 courbes sous 11 m (semi-remorque), 5 sous 13,50 m (car), aucune sous 6,50 m ; 80 courbes
+  sur 87 demandent une surlargeur (3,50 + 30/R sous 50 m, 25/R de 50 à 200 m), dont 17 de plus de 1 m et 6 de
+  plus de 2 m ; maxi 3,43 m au R = 12,3 m (le PL occupe alors toute la chaussée). Au rayon de la route
+  (≈ 26 m), il faudrait environ 1,3 m. Transmis à Antigravity (#282).
+
+## 2026-12-06 (nuit, suite) — Claude — 3ᵉ relecture axe ARP D84 (#274) : progrès, écart de 9,6 m bloquant
+- **Installé** (non commité) : `axe_conception_arp.py` 0063 et `LISEZMOI.md` 0064 dans `outils/axe_conception_arp/`.
+  Sorties reproduites à l'identique (DXF et rapport) : 6 648,7 m, 82 alignements, 81 courbes, 158 clothoïdes.
+- **OK :** C0 0,000 m ; 0 cassure > 0,5° sur 320 jonctions (max 0,07°) ; 0 courbe à sommet ; 2 courbes seulement
+  sans clothoïde ; ove / C passés de 80 à 44.
+- **Bloquant : écart à l'axe recalé jusqu'à 9,6 m** (tolérance du script : 3,5 m). Zone PK recalé 5154 à 5212
+  (pire point PK 5172, X 619 379,9 / Y 6 293 464,9), sur une clothoïde issue d'un regroupement de sommets.
+  Petits dépassements aussi aux PK 1845-1853 (4,1 m), 2172 (3,55 m), 5444-5453 (4,5 m), sur des arcs de R ≈ 25 m.
+  Le contrôle d'écart de `regrouper_sommets_meme_sens` porte sur un cercle d'essai, pas sur la géométrie finale
+  (R et Lc changent ensuite) : il faut un contrôle sur l'axe final.
+- **Reste hors ARP :** 79 clothoïdes plus courtes que la cible, 44 ove / C, 54 progressivités hors règle, 60 courbes
+  < 125 m dont 22 < 50 m.
+- **Dévers :** `devers_arp` interpole entre 400 et 240 m (catégorie R1) ; en R2 c'est entre 400 et 125 m.
+- **Décision YannFR81 : D84 traitée en relief difficile (ARP chapitre 6)** : clothoïdes réduites et rayons
+  sous Rm admis, à signaler dans le rapport. L'écart ≤ 3,5 m à l'axe recalé reste exigé.
+- **Catégorie :** en relief difficile la section est « hors catégorie » (ARP ch. 1) ; la question R1 / R2 tombe.
+  Dévers à prendre selon le **ch. 6 §2.4** : 7 % sous 125 m, linéaire en 1/R jusqu'à 2,5 % à 400 m (= règle R2).
+  Validé par YannFR81, transmis à Antigravity (#278) pour la v5.
+
+## 2026-12-06 (nuit) — Claude — 2ᵉ relecture axe de conception ARP D84 (#271/#272) : tangence OK, ARP NON
+- **Décision YannFR81 :** garder les scripts dans `outils/axe_conception_arp/` (non commités) ; nouvelle version
+  `axe_conception_arp.py` (pont 0057) et `LISEZMOI.md` (0058) installées.
+- **Vérifié par Claude** (D84, `D84_clics_20261206-1446_recalage`) : 6 604,6 m, C0 0,000 m, **0 cassure > 0,5° sur
+  300 jonctions** (max 0,0172°), clothoïdes exactes sur leur cercle ; écart 2,46 m maxi recalé → conception,
+  2,63 m maxi dans l'autre sens, moyen ≈ 0,9 m. Le défaut de tangence de la 1ʳᵉ version est corrigé.
+- **Toujours hors ARP 2022 (ch. 4 §1.2-1.3)** : 118 courbes, dont 84 de R < 600 m **sans clothoïde** et 32 avec
+  clothoïde plus courte que la cible ; 2 seulement conformes. 106 enchaînements sur 117 séparés par moins de
+  60 m d'alignement, dont **80 de même sens** (courbes en ove / en C, à proscrire) ; progressivité R/R' hors
+  règle : 59. Cause probable : Douglas-Peucker à 2,4 m crée un sommet par petit écart, et un grand virage est
+  découpé en plusieurs petits arcs de même sens. Piste : fusionner les sommets successifs de même sens en une
+  seule courbe ajustée sur tout le virage.
+- **Divers :** les sorties jointes (0059, 0060) ne sont pas exactement celles que produit le script 0057 ;
+  `|d| = 5 %` fixe dans 2·l·|d| alors que le dévers dépend de R (7 % sous 125 m).
+- **En suspens :** nouvelle version d'Antigravity ; rien de commité.
+
+## 2026-12-06 (soir) — Claude — relecture de l'axe de conception ARP D84 d'Antigravity (#269) : NON VALIDÉ
+- **Intégré (non commité) :** `outils/axe_conception_arp/` (scripts autonomes hors extension QGIS :
+  `axe_conception_arp.py`, `creer_axe_covadis.py`, `creer_points_controle.py`, `LISEZMOI.md`). Le `LISEZMOI.md`
+  donne encore les chiffres de la version précédente (6 430 m, 5 courbes).
+- **Reproduit à l'identique** sur `D:\LidarHD\sorties\D84_clics_20261206-1446_recalage\decalages_axe.csv` :
+  6 678,3 m, 74 alignements, 57 courbes, 8 clothoïdes, R 24,8 à 947,8 m, continuité 0,000 m ; écart à l'axe
+  recalé 3,13 m maxi, 0,49 m moyen.
+- **Défaut bloquant : tangence non assurée.** La continuité 0,000 m est obtenue en insérant des bouts de droite
+  entre éléments qui ne se raccordent pas. Mesure sur les vraies extrémités : **90 jonctions sur 138 ont une
+  cassure d'angle > 0,5°, 62 > 30°, 19 > 90° (rebroussements)** ; pire 107,6° au PK 801,7. 35 des 74
+  « alignements » font moins de 10 m. Inutilisable tel quel comme axe de projet COVADIS.
+- **Écarts ARP 2022 (guide dans `D:\Downloads\CEREMA`) :** courbes < 1,5 Rdn = introduites par clothoïdes (ch. 4
+  §1.3, L = max[2·l·|d| ; 6·R^0,4] en 2 voies) → 49 courbes sur 57 sans clothoïde ; la formule du script
+  (min(120, max(20, 0,4 R))) n'est pas celle de l'ARP. Rayons < Rm : 27 courbes < 125 m, 6 < 50 m ; admissible
+  seulement en relief difficile (ch. 6 : lacets, clothoïdes réductibles), à justifier dans le rapport.
+- **Bug latent :** `construire_chaine`, repli « > 220° » : `prev_pt = p_in` écrase la fonction `prev_pt()` →
+  plantage si ce cas survient avant le dernier élément.
+- **En suspens :** correction par Antigravity (raccords tangents réels, clothoïdes ARP, contrôle C1 dans le
+  résumé) ; décision YannFR81 sur l'avenir de ces scripts (§17 retiré de l'extension le même jour).
+
 ## 2026-12-06 — Claude — axe en plan COVADIS retiré (§17), commité (ebba907), relecture anti #256 OK
 - **Décision YannFR81 :** supprimer la recherche de l'axe en plan pour COVADIS (« ça fonctionne mal ») ;
   **seulement le bloc 3** de l'onglet « Recalage de l'axe ». Le recalage sur l'ortho (bloc 1) et l'export de l'axe
@@ -17,6 +101,7 @@
   recalage : 187 profils, 1 portion fiable, 50 tuiles ; sorties `D:\LidarHD\sorties\D81_clics_20261206-1127_recalage`).
   Pour capturer une fenêtre sur le 2ᵉ écran : `grabWindow` en coordonnées de l'écran (retrancher `screen().geometry()`).
 - **Décision YannFR81 :** version **0.5.0 gardée**. Envoi sur GitHub **après ses essais sur son ordinateur**.
+- **En suspens :** refabriquer la livraison 0.5.0 (tutoriel et notice à jour), essais de YannFR81, puis GitHub.
 
 ## 2026-12-01 — Claude — Mistral, troisième agent
 - Section « Mistral (troisième agent) » ajoutée à `AGENTS.md` à la demande de YannFR81 : mêmes règles,
